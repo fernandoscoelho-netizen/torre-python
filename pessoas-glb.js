@@ -31,10 +31,11 @@ export function carregarElenco() {
     promessa ??= (async () => {
         const r = await fetch(PASTA + 'lista.json', { cache: 'no-cache' }); if (!r.ok) return null;
         const lista = await r.json();
-        const [{ GLTFLoader }, SkeletonUtils] = await Promise.all([import('./vendor/GLTFLoader.js'), import('./vendor/SkeletonUtils.js')]);
+        const [{ GLTFLoader }, SkeletonUtils] = await Promise.all([import('./vendor/GLTFLoader.js?v=188'), import('./vendor/SkeletonUtils.js?v=188')]);
+        const lod = await fetch(PASTA + 'lod.json').then(x => x.ok ? x.json() : {}).catch(() => ({}));      // versão leve para as pessoas ao longe
         const carregador = new GLTFLoader();
         const modelos = (await Promise.all((lista.modelos ?? []).map(async m => {
-            try { const g = await carregador.loadAsync(PASTA + m.ficheiro); return preparar(g, m); }
+            try { const g = await carregador.loadAsync(PASTA + m.ficheiro); return preparar(g, m, lod[m.ficheiro]); }
             catch (e) { console.warn('Pessoas: falhou ' + m.ficheiro, e); return null; }
         }))).filter(Boolean);
         if (!modelos.length) return null;
@@ -44,7 +45,7 @@ export function carregarElenco() {
 }
 
 // Mede o modelo uma vez: escala para a altura pedida, posição da anca na pose sentada.
-function preparar(gltf, def) {
+function preparar(gltf, def, lod) {
     let malha = null; gltf.scene.traverse(o => { if (o.isSkinnedMesh && !malha) malha = o; });
     if (!malha) return null;
     const clips = Object.fromEntries(gltf.animations.map(c => [c.name.toLowerCase().includes('walk') ? 'andar' : c.name.toLowerCase().includes('sit') ? 'sentar' : 'parado', c]));
@@ -63,7 +64,24 @@ function preparar(gltf, def) {
     // usa-se só a parte já sentada, sem repetir o gesto.
     const SENTADO_DESDE = clips.sentar ? Math.min(1.0, clips.sentar.duration * 0.3) : 0;
     const ancaSentada = medir(clips.sentar, clips.sentar ? clips.sentar.duration * 0.5 : 0);
-    return { gltf, malha, clips, altura, chao: caixa.min.y, ancaSentada, sentadoDesde: SENTADO_DESDE, regioes: malha.userData.regioes ?? [], mulher: !!def.mulher, papeis: def.papeis ?? null, nome: def.ficheiro, variantes: new Map() };
+    return { gltf, malha, clips, altura, chao: caixa.min.y, ancaSentada, sentadoDesde: SENTADO_DESDE, regioes: malha.userData.regioes ?? [], mulher: !!def.mulher, papeis: def.papeis ?? null, nome: def.ficheiro, variantes: new Map(), longe: indicesLonge(lod), normaisLonge: null };
+}
+
+function indicesLonge(texto) {
+    if (!texto) return null;
+    const b = atob(texto), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return new THREE.BufferAttribute(new Uint16Array(u.buffer), 1);
+}
+
+// Mesma pessoa com um quarto dos triângulos: partilha tudo com a de perto, menos os índices e as normais.
+function versaoLonge(modelo, perto) {
+    if (!modelo.longe) return null;
+    const g = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(perto.attributes)) if (n !== 'normal') g.setAttribute(n, a);
+    g.setIndex(modelo.longe); g.boundingSphere = perto.boundingSphere; g.boundingBox = perto.boundingBox;
+    if (!modelo.normaisLonge) { g.computeVertexNormals(); modelo.normaisLonge = g.attributes.normal; }
+    g.setAttribute('normal', modelo.normaisLonge);
+    return g;
 }
 
 // Geometria com as cores trocadas (partilha posições, normais e ossos com o original).
@@ -89,6 +107,7 @@ function variante(modelo, papel, semente) {
     const g = new THREE.BufferGeometry();
     for (const [n, a] of Object.entries(base.attributes)) g.setAttribute(n, n === 'color' ? new THREE.BufferAttribute(cor, 3) : a);
     g.setIndex(base.index); g.boundingSphere = base.boundingSphere; g.boundingBox = base.boundingBox;
+    g.userData.longe = versaoLonge(modelo, g);
     modelo.variantes.set(chave, g);
     return g;
 }
@@ -108,7 +127,10 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
     const raiz = elenco.SkeletonUtils.clone(modelo.gltf.scene);
     let malha = null; raiz.traverse(o => { if (o.isSkinnedMesh && !malha) malha = o; });
     malha.geometry = variante(modelo, papel, semente); malha.material = material(modelo);
-    malha.castShadow = true; malha.receiveShadow = false; malha.frustumCulled = false;
+    malha.castShadow = true; malha.receiveShadow = false;
+    const esfera = malha.geometry.boundingSphere ?? (malha.geometry.computeBoundingSphere(), malha.geometry.boundingSphere);
+    malha.boundingSphere = new THREE.Sphere(esfera.center.clone(), esfera.radius * 1.5);       // folga para qualquer pose; fora do ecrã não se desenha
+    const perto = malha.geometry, longe = perto.userData.longe;
     const escala = elenco.altura * (0.94 + ((semente * 37) % 13) / 100) / modelo.altura;
     raiz.scale.setScalar(escala); raiz.position.y = -modelo.chao * escala;
     const figura = new THREE.Group(); figura.name = 'Pessoa (glTF)'; figura.add(raiz);
@@ -130,12 +152,25 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
     };
     passar('parado', 0);
     mixer.update(fase * 3);
+    // Gestos feitos sobre a animação "Idle": dobrar o tronco e levantar os braços (o pacote não traz esta animação).
+    const osso = {}; raiz.traverse(o => { if (o.isBone) osso[o.name] = o; });
+    const eixo = new THREE.Vector3(), qPai = new THREE.Quaternion(), qRot = new THREE.Quaternion(), qRaiz = new THREE.Quaternion();
+    const rodar = (o, ang) => {                                                     // roda o osso em torno do eixo esquerda-direita da pessoa
+        if (!o) return; figura.getWorldQuaternion(qRaiz); o.parent.getWorldQuaternion(qPai);
+        eixo.set(1, 0, 0).applyQuaternion(qRaiz).applyQuaternion(qPai.invert()).normalize(); qRot.setFromAxisAngle(eixo, ang); o.quaternion.premultiply(qRot); o.updateMatrixWorld(true);
+    };
+    let gesto = 0, relogio = fase * 3;
+    const gestos = {
+        carregar(k) { const c = (1 - Math.cos(relogio * 2.1)) / 2; rodar(osso.Abdomen, k * (0.12 + 0.55 * c)); rodar(osso.Torso, k * 0.22 * c); for (const l of 'LR') { rodar(osso['UpperArm' + l], k * (-0.75 - 0.35 * (1 - c))); rodar(osso['LowerArm' + l], k * (-0.55 - 0.35 * (1 - c))); } },
+        teclar(k) { const a = Math.sin(relogio * 7) * 0.05, b = Math.sin(relogio * 5.3 + 1) * 0.05; rodar(osso.Torso, k * 0.08); for (const [l, d] of [['L', a], ['R', b]]) { rodar(osso['UpperArm' + l], k * -0.5); rodar(osso['LowerArm' + l], k * (-0.95 + d)); } },
+    };
     const ultimo = new THREE.Vector3(), agora = new THREE.Vector3();
     let primeiro = true;
     return {
         figura, modelo,
         // velocidade em m/s (de tempo real); sentado: pose sentada
-        atualizar(dt, { sentado = false, velocidade = null, altura = 0.5 } = {}) {
+        aoLonge(sim) { if (longe) malha.geometry = sim ? longe : perto; },
+        atualizar(dt, { sentado = false, velocidade = null, altura = 0.5, acao = null } = {}) {
             if (altura !== assento) { assento = altura; if (atual === acoes.sentar) { atual = null; } }
             figura.getWorldPosition(agora);
             const v = velocidade ?? (primeiro || dt <= 0 ? 0 : Math.hypot(agora.x - ultimo.x, agora.z - ultimo.z) / dt);
@@ -144,6 +179,8 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
             else if (v > 0.15) { passar('andar', 0.2); if (acoes.andar) acoes.andar.timeScale = THREE.MathUtils.clamp(v / 1.25, 0.6, 3.2); }
             else passar('parado', 0.35);
             mixer.update(Math.min(dt, 0.1));
+            relogio += dt; const alvo = acao && gestos[acao] && atual === (acoes.parado ?? atual) ? 1 : 0; gesto += (alvo - gesto) * Math.min(1, dt * 5);
+            if (acao) this.acao = acao; if (gesto > 0.01 && this.acao) gestos[this.acao](gesto);
         },
     };
 }
@@ -151,6 +188,7 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
 // "Veste" as malhas de pessoas de uma sala: cada malha com o material matPessoas recebe dentro
 // uma figura .glb e deixa de desenhar a sua própria geometria. A sala continua a mover a malha.
 // Chamar depois de criar as pessoas (pode chamar-se várias vezes: só trata as malhas novas).
+const _p = new THREE.Vector3();
 const invisivel = new THREE.MeshBasicMaterial({ visible: false });
 export function vestir(elenco, raiz, matPessoas, { papel = null, tirarSalto = true } = {}) {
     if (!elenco) return 0;
@@ -162,18 +200,19 @@ export function vestir(elenco, raiz, matPessoas, { papel = null, tirarSalto = tr
         const fig = criarFigura(elenco, semente, { papel: papel ?? info.papel ?? 'passageiro' });
         m.userData.vestida = fig; m.userData.matOriginal = m.material; m.material = invisivel;
         m.add(fig.figura);
-        raiz.userData.figuras = (raiz.userData.figuras ?? 0) + 1;                       // multidões grandes: só as primeiras 60 fazem sombra
-        if (raiz.userData.figuras > 60) fig.figura.traverse(o => { if (o.isMesh) o.castShadow = false; });
+        raiz.userData.figuras = (raiz.userData.figuras ?? 0) + 1;                       // multidões grandes: só as primeiras 40 fazem sombra
+        if (raiz.userData.figuras > 40) fig.figura.traverse(o => { if (o.isMesh) o.castShadow = false; });
         fig.figura.scale.set(1 / m.scale.x, 1 / m.scale.y, 1 / m.scale.z);                // algumas pessoas do código vêm achatadas (condutores)
         const ehSentada = geo => geo.userData?.sentado === true;
         let antes = performance.now();
         // a figura atualiza-se quando é desenhada; a malha da sala pode trocar de geometria (de pé/sentada)
         let malhaGlb = null; fig.figura.traverse(o => { if (o.isSkinnedMesh) malhaGlb = o; });
-        malhaGlb.onBeforeRender = () => {
+        malhaGlb.onBeforeRender = (r, s, camera) => {
+            if (camera.isPerspectiveCamera) { fig.figura.getWorldPosition(_p); fig.aoLonge(_p.distanceTo(camera.position) > 24); }
             const agora = performance.now(), dt = (agora - antes) / 1000; antes = agora;
             if (dt <= 0) return;
             if (tirarSalto && m.parent?.isScene && !ehSentada(m.geometry)) fig.figura.position.y = -m.position.y;   // tira o "saltitar" das pessoas do código
-            fig.atualizar(Math.min(dt, 0.25), { sentado: ehSentada(m.geometry), altura: m.geometry.userData?.assento ?? 0.5 });
+            fig.atualizar(Math.min(dt, 0.25), { sentado: ehSentada(m.geometry), altura: m.geometry.userData?.assento ?? 0.5, acao: m.userData.acao ?? null });
         };
         n++;
     });

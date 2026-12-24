@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
 // Posições didáticas. Não representam a numeração oficial dos stands LPPR.
 export function createAdditionalStands({group,block,beam,line,bridge,tag,selectable,white,yellow,glazing,aluminium,frame,dark,concreteLight}){
 const stands=[],walkers=[];

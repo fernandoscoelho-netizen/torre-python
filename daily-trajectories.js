@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
 import {standPose,taxiPoints,routesForStand,runwayExit,ease,stopEase} from './ground-routes.js';
 export {standPose,taxiPoints} from './ground-routes.js';
 const clamp=THREE.MathUtils.clamp,lerp=THREE.MathUtils.lerp;

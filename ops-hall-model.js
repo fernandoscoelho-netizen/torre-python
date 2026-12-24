@@ -292,7 +292,7 @@ export function construirCentro(scene, renderer) {
     const sala = new THREE.Group(), teto = new THREE.Group(), tras = new THREE.Group();
     sala.name = 'Centro de operações — maquete didática'; scene.add(sala); sala.add(teto, tras);
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     scene.background = new THREE.Color('#dfe5ea');
 
     // --- Reflexos do ambiente: uma sala de estúdio clara com painéis de luz, pré-filtrada (PMREM) -----

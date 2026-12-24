@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
 
 // The aircraft nose points along local -Z. Curves never extrapolate past
 // their control polygon: unlike interpolating splines, they cannot overshoot

@@ -217,7 +217,7 @@ const poseA = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98;
     renderer.domElement.classList.add('sh-3d'); sala.prepend(renderer.domElement);
     scene = new THREE.Scene();

@@ -111,7 +111,7 @@ function pintura(cor) {
         for (const [s, l, d0, d1] of [[-13.9, 0.95, -0.03, 0.085], [12.9, 0.85, -0.03, 0.085], [0.45, 0.55, 0.0, 0.08], [1.15, 0.55, 0.0, 0.08]]) { const a = X(du(d0)), b = X(du(d1)); g.beginPath(); g.roundRect(Math.min(a, b), Y(s + l), Math.abs(b - a), Y(s) - Y(s + l), 10); g.stroke(); }
         g.fillStyle = '#16202a';                                                     // janelas laterais do cockpit
         const a = X(du(0.07)), b = X(du(0.125)); g.beginPath(); g.roundRect(Math.min(a, b), Y(-15.5), Math.abs(b - a), Y(-16.5) - Y(-15.5), 8); g.fill();
-        g.save(); g.translate(X(du(0.118)), Y(-7.6)); g.rotate(lado > 0 ? -Math.PI / 2 : Math.PI / 2); g.scale(H / L / (W / (2 * Math.PI * R)), 1); g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.save(); g.translate(X(du(0.118)), Y(-7.6)); g.rotate(lado > 0 ? Math.PI / 2 : -Math.PI / 2); g.scale(H / L / (W / (2 * Math.PI * R)), 1); g.textAlign = 'center'; g.textBaseline = 'middle';
         g.font = '700 74px Arial, sans-serif'; g.fillStyle = '#1b3a63'; const wA = g.measureText('PORTO ').width, wB = g.measureText('EXPRESS').width; g.fillText('PORTO ', -wB / 2, 0); g.fillStyle = cor; g.fillText('EXPRESS', wA / 2, 0); g.restore();
     }
     g.fillStyle = '#16202a'; g.fillRect(X(0.385), Y(-15.85), X(0.23), Y(-16.7) - Y(-15.85));   // para-brisas com montantes

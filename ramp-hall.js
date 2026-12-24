@@ -3,12 +3,13 @@
 // por isso o que se vê é exatamente o que os programas do aluno decidiram. A cena só reparte,
 // dentro de cada minuto, o movimento dos reboques, dos tapetes e de cada mala até ao seu lugar no porão.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
 import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=triagem-1';
-import { aplicarAcabamentos } from './acabamentos.js?v=acabamentos-1';
-import { geometriaMala } from './baggage-hall-model.js?v=pessoas-1';
-import { A, P, lugarNoPorao, lugarNoReboque, construirPlaca } from './ramp-hall-model.js?v=pessoas-1';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { geometriaMala } from './baggage-hall-model.js?v=realismo-1';
+import { A, P, lugarNoPorao, lugarNoReboque, construirPlaca } from './ramp-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
 const T_CARGA = 0.36, T_DESCARGA = 0.5;             // minutos que uma mala demora do reboque ao porão e do porão ao reboque
@@ -207,6 +208,7 @@ const num = (v, casas = 1) => Number(v).toFixed(casas).replace('.', ',');
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
 let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, escolhido = '', atual = null, vistaAtual = 'geral', raioX = false;
@@ -464,7 +466,7 @@ function desenhar() {
     if (!dados) { marcador.visible = false; return; }
     if (atual && !atual.visivel) desenharFicha(atual, centragem(dados, atual, t));
     dados.malas.forEach((m, i) => { malhasMala[i].visible = colocarMala(m, malhasMala[i]); });
-    for (const lg of Object.values(modelo.lugares)) { const p = poses[lg.codigo]; for (const nome of ['frente', 'tras']) if (p.ativo[nome]) lg.tapetes[nome].lona.offset.y = (p.ativo[nome] * t * 14) % 1; }
+    for (const lg of Object.values(modelo.lugares)) { const p = poses[lg.codigo]; for (const nome of ['frente', 'tras']) { for (const m of lg.tapetes[nome].equipa.children) m.userData.acao = p.ativo[nome] && aReproduzir ? 'carregar' : null; if (p.ativo[nome]) lg.tapetes[nome].lona.offset.y = (p.ativo[nome] * t * 14) % 1; } }
     const pa = atual?.visivel ? poses[atual.lugar].aviao : null;
     marcador.visible = !!pa?.v && camera.position.distanceTo(controls.target) > 60;
     if (marcador.visible) { const c = Math.cos(pa.ry), s = Math.sin(pa.ry); marcador.position.set(pa.x + 17 * s, 9.6 + Math.sin(performance.now() / 320) * 0.35, pa.z + 17 * c); marcador.rotation.y = performance.now() / 900; }
@@ -494,7 +496,7 @@ function animar(agora) {
     $('rp-operacoes').hidden = !window.opsHall?.dados?.();
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function abrir() {

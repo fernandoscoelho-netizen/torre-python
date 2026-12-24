@@ -19,6 +19,7 @@ export const C = {
 
 // ---------------------------------------------------------------------------
 // Utilitários
+const telaLetreiro = (w, h) => { const alt = Math.min(256, Math.floor(4096 * h / w)); return [Math.round(alt * w / h), alt]; };    // letreiros compridos: nunca mais de 4096 px
 function aleatorio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function tela(w, h, pintar, cor = true) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -313,7 +314,7 @@ export function construirCentro(scene, renderer) {
     const plano = (w, h, mat, x, y, z, ry = 0, pai = sala) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; pai.add(m); return m; };
     const horizontal = (w, d, mat, x, y, z, pai = sala) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; pai.add(m); return m; };
     const basico = (tex, extra = {}) => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, ...extra });
-    const letreiro = (texto, w, h, fundoCor, cor, x, y, z, ry = 0, pai = sala, fonte = 0.6, emite = true) => plano(w, h, (emite ? basico : t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }))(tela(Math.round(256 * w / h), 256, (g, W, H) => {
+    const letreiro = (texto, w, h, fundoCor, cor, x, y, z, ry = 0, pai = sala, fonte = 0.6, emite = true) => plano(w, h, (emite ? basico : t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }))(tela(...telaLetreiro(w, h), (g, W, H) => {
         g.fillStyle = fundoCor; g.fillRect(0, 0, W, H); g.fillStyle = cor; g.textAlign = 'center'; g.textBaseline = 'middle';
         let tam = H * fonte; g.font = `700 ${tam}px Arial, sans-serif`; const larg = g.measureText(texto).width; if (larg > W * 0.92) { tam *= W * 0.92 / larg; g.font = `700 ${tam}px Arial, sans-serif`; }
         g.fillText(texto, W / 2, H * 0.54);
@@ -417,7 +418,7 @@ export function construirCentro(scene, renderer) {
         for (const x of C.X_VOO) { g.strokeStyle = '#e8c547'; g.lineWidth = 5; g.strokeRect(px(x) - 150, 26, 300, 250); g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.moveTo(px(x), 40); g.lineTo(px(x), 264); g.stroke(); }
         g.fillStyle = '#58b7ff'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
     });
-    horizontal(ms.larg - 0.3, ms.fundo - 0.3, new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: tampo, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0, envMapIntensity: 0.6 }), ms.x, topo + 0.004, ms.z);
+    horizontal(ms.larg - 0.3, ms.fundo - 0.3, new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: tampo, emissiveIntensity: 0.9, roughness: 0.42, metalness: 0, envMapIntensity: 0.6 }), ms.x, topo + 0.004, ms.z);
     const mini = miniatura(), matMini = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.3, metalness: 0.2 });
     const voos = C.X_VOO.map((x) => {
         const grupo = new THREE.Group(); grupo.position.set(x, topo, ms.z); sala.add(grupo);
@@ -542,12 +543,12 @@ export function construirCentro(scene, renderer) {
     }
 
     // --- Luz: sala clara, com luz de teto difusa, luz do dia pela janela e o brilho dos ecrãs -------
-    scene.add(new THREE.HemisphereLight('#f4f7fb', '#b9b2a8', 0.75));
+    scene.add(new THREE.HemisphereLight('#f4f7fb', '#b9b2a8', 0.55));
     const sol = new THREE.DirectionalLight('#fff3e2', 2.4); sol.position.set(20, 14, 4); sol.target.position.set(0, 0, 0); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
     Object.assign(sol.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14, near: 2, far: 50 }); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.04; sol.shadow.radius = 4; scene.add(sol); scene.add(sol.target);
     const zenital = new THREE.DirectionalLight('#ffffff', 0.6); zenital.position.set(-3, 20, 2); scene.add(zenital);           // luz difusa dos painéis do teto (sem sombra)
     for (const x of [-7, 0, 7]) for (const z of [-3, 4]) { const p = new THREE.PointLight('#fff6ea', 9, 13, 1.6); p.position.set(x, A - 0.6, z); scene.add(p); }
-    const claridade = new THREE.PointLight('#8fc4ff', 18, 10, 1.8); claridade.position.set(0, 3.4, -7.4); scene.add(claridade);     // o que a parede de ecrãs devolve à sala
+    const claridade = new THREE.PointLight('#8fc4ff', 6, 10, 1.8); claridade.position.set(0, 3.4, -7.4); scene.add(claridade);     // o que a parede de ecrãs devolve à sala
 
     return { sala, teto, tras, paineis, voos, matPessoas, pessoasMalha, lugares };
 }

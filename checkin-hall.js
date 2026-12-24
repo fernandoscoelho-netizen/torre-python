@@ -3,13 +3,14 @@
 // por isso o que se vê é exatamente o que os programas do aluno decidiram. A cena só reparte,
 // dentro de cada minuto, os passos de quem anda: entrar no átrio, avançar na fila, ir ao balcão.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
 import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=triagem-1';
-import { aplicarAcabamentos } from './acabamentos.js?v=acabamentos-1';
-import { geometriaMala, geometriaPessoa } from './baggage-hall-model.js?v=pessoas-1';
-import { criarCaminho } from './sorting-hall-model.js?v=relatorio-1';
-import { K, CAMINHOS_MALA, D_BALANCA, FILA, COMP_BAIAS, construirCheckin } from './checkin-hall-model.js?v=pessoas-1';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { geometriaMala, geometriaPessoa } from './baggage-hall-model.js?v=realismo-1';
+import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
+import { K, CAMINHOS_MALA, D_BALANCA, FILA, COMP_BAIAS, construirCheckin } from './checkin-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
 const COR_SEM_VOO = '#8a8f96', COR_ILEGIVEL = '#f4f4ee';
@@ -178,6 +179,7 @@ const limpo = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
 let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador, bolas = null, aneis = null;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguido = null, aproximar = false;
@@ -454,7 +456,7 @@ function animar(agora) {
     $('ck-embarque').hidden = !(window.boardingHall?.dados?.()?.origem === 'checkin');
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function seguir(reserva) {

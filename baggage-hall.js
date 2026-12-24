@@ -3,11 +3,12 @@
 // por isso o que se vê é exatamente o que o programa do aluno fez. A cena só decide o caminho
 // de cada mala dentro do minuto em que o registo diz que ela mudou de estado.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { fundirEstaticos, gerirDesempenho } from './realismo.js?v=realismo-1';
 import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=triagem-1';
-import { aplicarAcabamentos } from './acabamentos.js?v=acabamentos-1';
-import { G, pontoCircuito, pontoAlimentacao, COMPRIMENTO_ALIMENTACAO, geometriaMala, geometriaPessoa, construirSala } from './baggage-hall-model.js?v=pessoas-1';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { G, pontoCircuito, pontoAlimentacao, COMPRIMENTO_ALIMENTACAO, geometriaMala, geometriaPessoa, construirSala } from './baggage-hall-model.js?v=realismo-1';
 
 const V = 8;                                     // carrossel: metros por minuto simulado com o motor ligado
 const VF = 60;                                   // tapete de alimentação: metros por minuto
@@ -160,6 +161,7 @@ function hhmm(m) { m = Math.floor(m); return String(Math.floor(m / 60)).padStart
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
 let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguida = null;
@@ -183,6 +185,7 @@ function construir() {
     modelo = construirSala(scene, renderer);
     melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bh-controlos'), antesDe: sala.querySelector('#bh-fechar') });
     aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
+    fundirEstaticos(modelo.teto); fundirEstaticos(modelo.sala, new Set([modelo.teto]));   // uma malha por material nas peças que não se mexem
     carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     for (let i = 0; i < 4; i++) {                // um operador de pista em cada cais de carga
         const m = new THREE.Mesh(geometriaPessoa(900 + i, true), modelo.matPessoas);
@@ -354,7 +357,7 @@ function atualizarLotes(tt, tapeteAgora) {
             });
         });
         const n = Object.keys(modelo.carrosseis).indexOf(d);
-        if (n >= 0) operadores[n].visible = true;
+        if (n >= 0) { operadores[n].visible = true; operadores[n].userData.acao = aReproduzir ? 'carregar' : null; }
     }
     for (const l of lotes) {
         if (l.fase === 'fora') for (const v of l.veiculos) v.visivel = false;
@@ -563,7 +566,7 @@ function animar(agora) {
     $('bh-play').textContent = aReproduzir ? 'Ⅱ' : '▶';
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function seguir(codigo) {

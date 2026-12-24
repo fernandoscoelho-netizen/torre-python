@@ -5,10 +5,12 @@
 // lugares P21 a P24, com as mangas encostadas. Medidas em metros; o piso da sala fica 3,5 m
 // acima da placa. Não reproduz nenhum aeroporto em concreto.
 import * as THREE from 'three';
-import { fundir } from './baggage-hall-model.js?v=pessoas-1';
-import { criarCaminho } from './sorting-hall-model.js?v=relatorio-1';
-import { geometriaAgente } from './checkin-hall-model.js?v=pessoas-1';
-import { P, construirEstacionados } from './ramp-hall-model.js?v=pessoas-1';
+import { criarCeu } from './realismo.js?v=realismo-1';
+import { criarHorizonte } from './paisagem.js?v=realismo-1';
+import { fundir } from './baggage-hall-model.js?v=realismo-1';
+import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
+import { geometriaAgente } from './checkin-hall-model.js?v=realismo-1';
+import { P, construirEstacionados } from './ramp-hall-model.js?v=realismo-1';
 
 export const K = {
     X0: -124, X1: 94, Z0: -20, Z1: 0, ALTURA: 7.5, Y_PLACA: -3.5,
@@ -42,6 +44,7 @@ export function lugarEmTerra(porta, k, alvo = {}) { alvo.x = K.PORTAS[porta] - 1
 export function lugarNaLoja(i, alvo = {}) { alvo.x = -84 + (i * 37 % 150); alvo.z = -18.3 + (i % 3) * 0.5; return alvo; }
 
 // ---------------------------------------------------------------------------
+const telaLetreiro = (w, h) => { const alt = Math.min(256, Math.floor(4096 * h / w)); return [Math.round(alt * w / h), alt]; };    // letreiros compridos: nunca mais de 4096 px
 function aleatorio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function tela(w, h, pintar) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -97,7 +100,7 @@ export function construirEmbarque(scene, renderer) {
     const plano = (w, h, mat, x, y, z, ry = 0, pai = sala) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; pai.add(m); return m; };
     const horizontal = (w, d, mat, x, y, z, pai = sala) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; pai.add(m); return m; };
     const basico = (tex, extra = {}) => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, ...extra });
-    const letreiro = (texto, w, h, fundoCor, cor, x, y, z, ry = 0, pai = sala, fonte = 0.62) => plano(w, h, basico(tela(Math.round(256 * w / h), 256, (g, W, H) => {
+    const letreiro = (texto, w, h, fundoCor, cor, x, y, z, ry = 0, pai = sala, fonte = 0.62) => plano(w, h, basico(tela(...telaLetreiro(w, h), (g, W, H) => {
         g.fillStyle = fundoCor; g.fillRect(0, 0, W, H); g.fillStyle = cor; g.textAlign = 'center'; g.textBaseline = 'middle';
         let tam = H * fonte; g.font = `700 ${tam}px Arial, sans-serif`; const larg = g.measureText(texto).width; if (larg > W * 0.92) { tam *= W * 0.92 / larg; g.font = `700 ${tam}px Arial, sans-serif`; }
         g.fillText(texto, W / 2, H * 0.54);
@@ -167,8 +170,8 @@ export function construirEmbarque(scene, renderer) {
     plano(FUNDO, -K.Y_PLACA, M('#c4c2ba', 0.9), K.X1 + 0.02, K.Y_PLACA / 2, ZM, Math.PI / 2); plano(FUNDO, -K.Y_PLACA, M('#c4c2ba', 0.9), K.X0 - 0.02, K.Y_PLACA / 2, ZM, -Math.PI / 2);
     plano(FUNDO, A, M('#d9d8d2', 0.9), K.X1 + 0.02, A / 2, ZM, Math.PI / 2); plano(FUNDO, A, M('#d9d8d2', 0.9), K.X0 - 0.02, A / 2, ZM, -Math.PI / 2);
 
-    const ceu = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: tela(32, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f8fd0'); gr.addColorStop(0.36, '#9cc4e6'); gr.addColorStop(0.5, '#dfeaf0'); gr.addColorStop(1, '#dfeaf0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }) }));
-    exterior.add(ceu);
+    criarCeu(scene, renderer, { sol: [60, 110, 95], horizonte: '#cddbe2', zenite: '#3f7cbc', nuvens: 0.5, largura: 2048 }, { raio: 1500, ambiente: 0 });
+    criarHorizonte(exterior);
     const betao = tela(1024, 1024, (g, w) => {
         g.fillStyle = '#b3b1aa'; g.fillRect(0, 0, w, w); ruido(g, w, w, 26000, ['#a5a39c', '#bfbdb6', '#9b9992', '#c8c6bf'], 1.7);
         g.strokeStyle = '#8a8882'; g.lineWidth = 5; for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * 512, 0); g.lineTo(i * 512, w); g.moveTo(0, i * 512); g.lineTo(w, i * 512); g.stroke(); }
@@ -178,7 +181,6 @@ export function construirEmbarque(scene, renderer) {
     horizontal(520, 34, M('#ffffff', 0.95, 0, { map: repetir(asfalto, 52, 3.4) }), 0, -0.004, 95, exterior);
     const relva = tela(512, 512, (g, w) => { g.fillStyle = '#6e8f52'; g.fillRect(0, 0, w, w); ruido(g, w, w, 9000, ['#5f8046', '#7c9c5e', '#688a4c', '#88a468'], 2.2); });
     horizontal(2400, 2400, M('#ffffff', 1, 0, { map: repetir(relva, 160, 160) }), 0, -0.06, 200, exterior);
-    horizontal(900, 300, M('#8d8c86', 1), 0, -0.03, -170, exterior);
     const marcas = [];
     const linha = (xa, za, xb, zb, larg, cor) => { const dx = xb - xa, dz = zb - za; marcas.push(peca(cx(larg, 0.004, Math.hypot(dx, dz)), cor, (xa + xb) / 2, 0.014, (za + zb) / 2, 0, Math.atan2(dx, dz))); };
     linha(-260, P.Z_TAXI, 260, P.Z_TAXI, 0.3, AMARELO); linha(-120, 3.2, 120, 3.2, 0.15, '#f4f4f0'); linha(-120, 11.8, 120, 11.8, 0.15, '#f4f4f0');
@@ -219,7 +221,7 @@ export function construirEmbarque(scene, renderer) {
         for (let x = K.X_CABECA - 0.4; x > xv + 1.2; x -= 1.9) for (const k of [-0.5, 0.5]) { metal.push(peca(cil(0.03, 0.03, 0.95, 8), INOX, x, 0.475, z + k), peca(cil(0.14, 0.16, 0.03, 12), INOX_ESC, x, 0.015, z + k), peca(cx(1.9, 0.05, 0.012), AZUL, x - 0.95, 0.9, z + k)); }
         add(fundir(p), M('#ffffff', 0.5, 0.25, { vertexColors: true }), 0, 0, 0, grupo);
         add(posto(-103, zt - 0.95, 0), M('#ffffff', 0.5, 0.2, { vertexColors: true }), 0, 0, 0, aberto);
-        add(geometriaAgente(40 + i), matPessoas, -103, 0, zt - 1.45, aberto);                                       // operador do raios X
+        add(geometriaAgente(40 + i), matPessoas, -103, 0, zt - 1.45, aberto).userData.acao = 'teclar';                                       // operador do raios X
         add(geometriaAgente(50 + i), matPessoas, -101.5, 0, z + 0.85, aberto).rotation.y = -Math.PI / 2 - 0.5;      // agente depois do pórtico
         add(geometriaAgente(60 + i), matPessoas, -107.2, 0, z + 0.95, aberto).rotation.y = -Math.PI / 2 - 0.9;      // agente que ajuda nos tabuleiros
         add(fundir([peca(cx(0.05, 0.1, 1.1), '#d32f2f', K.X_CABECA + 0.2, 0.95, z), peca(cil(0.03, 0.03, 1, 8), INOX, K.X_CABECA + 0.2, 0.5, z - 0.55), peca(cil(0.03, 0.03, 1, 8), INOX, K.X_CABECA + 0.2, 0.5, z + 0.55),
@@ -285,7 +287,7 @@ export function construirEmbarque(scene, renderer) {
         for (const k of [-1, 1]) metal.push(peca(cx(0.1, 0.95, 1.3), INOX, x + k * 0.62, 0.475, K.Z_LEITOR + 1.5), peca(cx(0.12, 0.05, 1.34), GRAFITE, x + k * 0.62, 0.97, K.Z_LEITOR + 1.5));
         objetos.push(peca(caixaRedonda(2.3, 1.08, 0.75, 0.05), AZUL, x + 3.1, 0, -2.6), peca(cx(2.36, 0.05, 0.82), BRANCO, x + 3.1, 1.1, -2.6), peca(cx(2.3, 0.4, 0.03), LARANJA, x + 3.1, 0.75, -2.99));
         objetos.push(peca(cx(0.5, 0.34, 0.04), '#101418', x + 3.1, 1.32, -2.45, 0.2), peca(cx(0.06, 0.12, 0.06), GRAFITE, x + 3.1, 1.16, -2.4));
-        add(geometriaAgente(70 + i), matPessoas, x + 3.1, 0, -1.95, grupo).rotation.y = Math.PI;                              // agente no balcão
+        { const m = add(geometriaAgente(70 + i), matPessoas, x + 3.1, 0, -1.95, grupo); m.rotation.y = Math.PI; m.userData.acao = 'teclar'; }                              // agente no balcão
         add(geometriaAgente(80 + i), matPessoas, x - 1.5, 0, K.Z_LEITOR + 0.75, grupo).rotation.y = Math.PI / 2 + 0.6;        // agente junto ao leitor
         const tela1 = ecra(3.6, 1.5, 1024, 432, x + 3.1, 3.3, -0.62, Math.PI, grupo);
         objetos.push(peca(cx(3.8, 1.7, 0.12), GRAFITE, x + 3.1, 3.3, -0.54), peca(cx(0.08, A - 4.1, 0.08), INOX_ESC, x + 2.1, (A + 4.15) / 2, -0.5), peca(cx(0.08, A - 4.1, 0.08), INOX_ESC, x + 4.1, (A + 4.15) / 2, -0.5));
@@ -304,8 +306,8 @@ export function construirEmbarque(scene, renderer) {
     add(fundir(vidros), M('#ffffff', 0.08, 0.1, { vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false }), 0, 0, 0, sala, false);
 
     // --- Luz: sol a entrar pelos vidros; a sombra acompanha a zona que a câmara está a ver -----------
-    scene.add(new THREE.HemisphereLight('#f3f6f8', '#a9a69c', 1.25));
-    const sol = new THREE.DirectionalLight('#fff3dc', 2.1); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
+    scene.add(new THREE.HemisphereLight('#f3f6f8', '#a9a69c', 0.8));
+    const sol = new THREE.DirectionalLight('#fff3dc', 2.4); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
     Object.assign(sol.shadow.camera, { left: -70, right: 70, top: 60, bottom: -60, near: 10, far: 420 }); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.06; scene.add(sol); scene.add(sol.target);
     const focar = (x, z) => { sol.target.position.set(x, 0, z); sol.position.set(x + 60, 110, z + 95); };
     focar(0, 0);

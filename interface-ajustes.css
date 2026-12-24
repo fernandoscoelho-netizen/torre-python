@@ -1,0 +1,26 @@
+/* Ajustes de legibilidade e manuseamento. Carregado depois de workspace.css. */
+
+/* Consola: o botão de leitura passa para a linha dos separadores e as entradas só aparecem quando são precisas. */
+#workspace .output-panel{grid-template-rows:34px 0 auto minmax(0,1fr)}
+#workspace .output-reading-toolbar{display:none}
+#workspace .stdin-box.sem-input{display:none}
+#workspace .output-tabs #output-read-open{margin-left:auto;height:26px;border:1px solid #d9b773;border-radius:4px;background:#fff5df;color:#234e81;padding:0 9px;font-size:12px}
+#workspace .output-tabs #output-read-open:disabled{opacity:.5}
+#workspace .output-tabs #clear-console{margin-left:0;min-width:32px}
+
+/* Ecrãs baixos (portáteis): menos altura para o enunciado, mais para o código e a consola. */
+@media(min-width:761px) and (max-height:900px){
+  #workspace .program-panel.resize-layout:not(.brief-collapsed){--brief-height:fit-content(24vh)!important}
+  #workspace .program-panel.resize-layout{grid-template-rows:42px var(--brief-height) 48px minmax(90px,var(--code-fr,60fr)) 9px minmax(max(130px,24vh),var(--output-fr,40fr))}
+}
+
+/* Sala de bagagens: a barra cabe sempre no painel, com o botão de saída visível. */
+#workspace .baggage-hall{container-type:size}
+#workspace .bh-controlos button{white-space:nowrap}
+#workspace #bh-fechar{flex:none}
+@container (max-width: 820px){
+  #workspace .bh-controlos{left:8px;right:8px;bottom:8px;gap:5px;padding:6px 7px;font-size:12px;flex-wrap:wrap}
+  #workspace .bh-controlos input[type=range]{min-width:36px}
+  #workspace .bh-controlos button,#workspace .bh-controlos select{padding:4px 6px}
+  #workspace .bh-controlos select{max-width:112px}
+}

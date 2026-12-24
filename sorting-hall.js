@@ -3,12 +3,13 @@
 // por isso o que se vê é exatamente o que o programa do aluno fez. A cena só reparte, dentro
 // de cada minuto, as malas que o registo diz terem mudado de troço nesse minuto.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
 import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=triagem-1';
-import { aplicarAcabamentos } from './acabamentos.js?v=acabamentos-1';
-import { geometriaMala } from './baggage-hall-model.js?v=pessoas-1';
-import { T, NOS, CAMINHOS, construirCentral } from './sorting-hall-model.js?v=relatorio-1';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { geometriaMala } from './baggage-hall-model.js?v=realismo-1';
+import { T, NOS, CAMINHOS, construirCentral } from './sorting-hall-model.js?v=realismo-1';
 import { prepararScada, desenharScada, zonaEm } from './sorting-scada.js?v=relatorio-1';
 
 const H = 1 / 16;                                // intervalo mínimo entre duas malas no mesmo ponto (minutos)
@@ -206,6 +207,7 @@ const limpo = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
 let renderer = null, scene, camera, controls, modelo, marcador;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguida = null;
 let malhasMala = new Map(), objetos = [], comboios = {}, aproximar = false;
@@ -517,6 +519,7 @@ function desenharFixos(tt) {                      // equipamento: tapetes, faró
         for (const tau of dados?.desvios[codigo] ?? []) { if (tau > tt + 0.05) break; k = Math.max(k, 1 - Math.abs(tt - tau) / 0.05); }
         no.braco.rotation.y = -Math.PI / 2 * suave(k * 1.6);
     }
+    for (const m of modelo.operadores) m.userData.acao = aReproduzir ? 'carregar' : null;
     modelo.tecnico.visible = modelo.caixaFerramentas.visible = !!avaria;
     if (avaria) { const [x, z] = avaria.pedestal; modelo.tecnico.position.set(x + 0.55, 0, z + 0.35); modelo.tecnico.rotation.y = -Math.PI / 2; modelo.caixaFerramentas.position.set(x + 0.2, 0, z + 0.8); }
     const n = dados ? contar(dados, tt) : contar0();
@@ -575,7 +578,7 @@ function animar(agora) {
     if (voo) { voo.k = Math.min(1, voo.k + dt / 0.9); const e = suave(voo.k); camera.position.lerpVectors(voo.p0, voo.p1, e); controls.target.lerpVectors(voo.a0, voo.a1, e); if (voo.k >= 1) voo = null; }
     controls.update();
     desenhar();
-    if (!modoScada || rectCctv) renderer.render(scene, camera);
+    if (!modoScada || rectCctv) { (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera); }
 }
 
 export function seguir(codigo) {

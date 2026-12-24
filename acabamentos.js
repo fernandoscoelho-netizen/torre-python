@@ -5,7 +5,7 @@
 // geral das salas mantém-se, mas deixa de parecer plástico liso. Não mexe em materiais que já têm
 // imagem (letreiros, ecrãs, pavimentos), em vidros nem nas pessoas.
 import * as THREE from 'three';
-import { uvCaixa } from './baggage-hall-model.js?v=pessoas-1';
+import { uvCaixa } from './baggage-hall-model.js?v=realismo-1';
 
 function aleatorio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function tela(w, pintar) {

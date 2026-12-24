@@ -155,8 +155,9 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
     // Gestos feitos sobre a animação "Idle": dobrar o tronco e levantar os braços (o pacote não traz esta animação).
     const osso = {}; raiz.traverse(o => { if (o.isBone) osso[o.name] = o; });
     const eixo = new THREE.Vector3(), qPai = new THREE.Quaternion(), qRot = new THREE.Quaternion(), qRaiz = new THREE.Quaternion();
+    const antes = new Map();                                                        // o mixer só reescreve os ossos que mudam: sem repor a pose, o gesto somava-se imagem a imagem
     const rodar = (o, ang) => {                                                     // roda o osso em torno do eixo esquerda-direita da pessoa
-        if (!o) return; figura.getWorldQuaternion(qRaiz); o.parent.getWorldQuaternion(qPai);
+        if (!o) return; if (!antes.has(o)) antes.set(o, o.quaternion.clone()); figura.getWorldQuaternion(qRaiz); o.parent.getWorldQuaternion(qPai);
         eixo.set(1, 0, 0).applyQuaternion(qRaiz).applyQuaternion(qPai.invert()).normalize(); qRot.setFromAxisAngle(eixo, ang); o.quaternion.premultiply(qRot); o.updateMatrixWorld(true);
     };
     let gesto = 0, relogio = fase * 3;
@@ -178,6 +179,7 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
             if (sentado) passar('sentar');
             else if (v > 0.15) { passar('andar', 0.2); if (acoes.andar) acoes.andar.timeScale = THREE.MathUtils.clamp(v / 1.25, 0.6, 3.2); }
             else passar('parado', 0.35);
+            for (const [o, q] of antes) o.quaternion.copy(q); antes.clear();
             mixer.update(Math.min(dt, 0.1));
             relogio += dt; const alvo = acao && gestos[acao] && atual === (acoes.parado ?? atual) ? 1 : 0; gesto += (alvo - gesto) * Math.min(1, dt * 5);
             if (acao) this.acao = acao; if (gesto > 0.01 && this.acao) gestos[this.acao](gesto);

@@ -73,7 +73,7 @@ export function fundirEstaticos(raiz, manter = new Set()) {
     const lotes = new Map();
     const visitar = o => {
         if (manter.has(o) || !o.visible) return;
-        const simples = o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !o.children.length && o.geometry.attributes.normal;
+        const simples = o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !o.children.length && !o.geometry.userData.papel && o.geometry.attributes.normal;
         if (simples) {
             const chave = [o.material.uuid, o.castShadow, o.receiveShadow].join();
             if (!lotes.has(chave)) lotes.set(chave, []); lotes.get(chave).push(o);
@@ -86,19 +86,20 @@ export function fundirEstaticos(raiz, manter = new Set()) {
         const mat = lista[0].material, metros = mat.userData.metros;
         if (lista.length < 2 && !metros) continue;
         let nv = 0, ni = 0; for (const m of lista) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
-        const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let a = 0, b = 0;
+        const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = mat.vertexColors ? new Float32Array(nv * 3).fill(1) : null, I = new Uint32Array(ni); let a = 0, b = 0;
         for (const m of lista) {
-            const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, inverte = m.matrixWorld.determinant() < 0; nm.getNormalMatrix(m.matrixWorld);
+            const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, cor = g.attributes.color, inverte = m.matrixWorld.determinant() < 0; nm.getNormalMatrix(m.matrixWorld);
             for (let i = 0; i < p.count; i++) {
                 v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); P.set([v.x, v.y, v.z], (a + i) * 3);
                 if (metros) U.set([v.x / metros, v.z / metros], (a + i) * 2); else if (u) U.set([u.getX(i), u.getY(i)], (a + i) * 2);
                 v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.set([v.x, v.y, v.z], (a + i) * 3);
+                if (C && cor) C.set([cor.getX(i), cor.getY(i), cor.getZ(i)], (a + i) * 3);
             }
             const c = g.index ? g.index.count : p.count;
             for (let i = 0; i < c; i += 3) for (let k = 0; k < 3; k++) { const q = i + (inverte ? 2 - k : k); I[b++] = a + (g.index ? g.index.getX(q) : q); }
             a += p.count; antes++; m.removeFromParent();
         }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
         const m = new THREE.Mesh(g, mat); m.name = 'Estático'; m.castShadow = lista[0].castShadow; m.receiveShadow = lista[0].receiveShadow; m.matrixAutoUpdate = false; raiz.add(m); depois++;
     }
     return { antes, depois };

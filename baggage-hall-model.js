@@ -70,7 +70,19 @@ export function fundir(pecas) {
     }
     const f = new THREE.BufferGeometry();
     f.setAttribute('position', new THREE.BufferAttribute(pos, 3)); f.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); f.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    f.setAttribute('uv', new THREE.BufferAttribute(uvCaixa(pos, nor), 2)); f.userData.uvMundo = true;      // para as texturas de acabamento (acabamentos.js)
     return f;
+}
+// Coordenadas de textura projetadas pela normal (mapeamento em caixa), 1 unidade = 1 metro.
+export function uvCaixa(pos, nor) {
+    const n = pos.length / 3, uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+        const ax = Math.abs(nor[i * 3]), ay = Math.abs(nor[i * 3 + 1]), az = Math.abs(nor[i * 3 + 2]);
+        if (ax >= ay && ax >= az) { uv[i * 2] = pos[i * 3 + 2]; uv[i * 2 + 1] = pos[i * 3 + 1]; }
+        else if (ay >= az) { uv[i * 2] = pos[i * 3]; uv[i * 2 + 1] = pos[i * 3 + 2]; }
+        else { uv[i * 2] = pos[i * 3]; uv[i * 2 + 1] = pos[i * 3 + 1]; }
+    }
+    return uv;
 }
 const peca = (geo, cor, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { if (rx || ry || rz) geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))); geo.translate(x, y, z); return [geo, cor]; };
 const cx = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -143,7 +155,7 @@ export function geometriaPessoa(semente, colete = false) {
     const cab = new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * (r() < 0.45 ? 0.62 : 0.48)); p.push(peca(cab, cabelo, 0, 1.64, -0.012));
     if (colete) { const f = cil(0.205 * lg, 0.185 * lg, 0.06, 10); f.scale(1, 1, 0.64); p.push(peca(f, '#e9f0c2', 0, 1.12, 0)); const f2 = cil(0.2 * lg, 0.19 * lg, 0.06, 10); f2.scale(1, 1, 0.64); p.push(peca(f2, '#e9f0c2', 0, 1.28, 0)); }
     else if (r() < 0.3) p.push(peca(caixaRedonda(0.3, 0.42, 0.16, 0.05), ROUPA[Math.floor(r() * ROUPA.length)], 0, 0.95, -0.2));   // mochila
-    const g = fundir(p); g.scale(e, e, e); return g;
+    const g = fundir(p); g.scale(e, e, e); g.userData = { papel: colete ? 'placa' : 'passageiro', semente }; return g;
 }
 
 // ---------------------------------------------------------------------------
@@ -206,11 +218,11 @@ export function construirSala(scene, renderer) {
     for (const x of [-40, -20, 0, 20, 40]) for (const z of [-9.5, 21.5]) {
         add(cil(0.42, 0.42, A, 24), branco, x, A / 2, z); add(cil(0.47, 0.47, 0.28, 24), inoxEscovado, x, 0.14, z); add(cil(0.56, 0.42, 0.3, 24), branco, x, A - 0.15, z); colunas.push([x, z]);
     }
-    const matTeto = M('#dfe0db', 0.95); horizontal(larguraSala, fundoSala, matTeto, 0, A, zMeioSala, teto).rotation.x = Math.PI / 2;
+    const matTeto = M('#ecece8', 0.95, 0, { emissive: '#e6e6e0', emissiveIntensity: 0.38 }); horizontal(larguraSala, fundoSala, matTeto, 0, A, zMeioSala, teto).rotation.x = Math.PI / 2;
     for (const z of [-9.5, 6, 21.5]) add(cx(larguraSala, 0.55, 0.7), branco, 0, A - 0.275, z, teto, false);
     for (const x of [-40, -20, 0, 20, 40]) add(cx(0.7, 0.55, fundoSala), branco, x, A - 0.275, zMeioSala, teto, false);
     const luzMat = new THREE.MeshBasicMaterial({ color: '#fffdf2' }), sombraMat = M('#2c2f31', 0.9);
-    for (const x of G.XS) for (const z of [-2, 13.5]) { const l = horizontal(7.2, 2.2, luzMat, x, A - 0.03, z, teto); l.rotation.x = Math.PI / 2; add(cx(7.6, 0.06, 2.6), branco, x, A - 0.01, z, teto, false); }
+    for (const x of G.XS) for (const z of [-2, 13.5]) { const l = horizontal(7.2, 2.2, luzMat, x, A - 0.05, z, teto); l.rotation.x = Math.PI / 2; add(cx(7.6, 0.06, 2.6), branco, x, A - 0.01, z, teto, false); }
     for (const x of G.XS) for (const z of [-13, 5.6, 24]) { const s = horizontal(11, 0.5, sombraMat, x, A - 0.02, z, teto); s.rotation.x = Math.PI / 2; }
     for (const x of [-30, -10, 10, 30]) for (const z of [-6, 2, 10, 18]) add(cil(0.09, 0.09, 0.05, 10), cinza, x + 6.5, A - 0.03, z, teto, false);
 
@@ -330,7 +342,7 @@ export function construirSala(scene, renderer) {
     const novoReboque = () => { const m = add(geoReboque, matVertice, 0, 0, 0); m.visible = false; return m; }, novoTrator = () => { const m = add(geoTrator, matVertice, 0, 0, 0); m.visible = false; return m; };
 
     // --- Luz -------------------------------------------------------------------
-    scene.add(new THREE.HemisphereLight('#ffffff', '#a9a294', 1.25));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#c9c4ba', 0.85));
     const luz = new THREE.DirectionalLight('#fff4e2', 1.7); luz.position.set(-18, 46, 22); luz.target.position.set(0, 0, -2); luz.castShadow = true; luz.shadow.mapSize.set(4096, 4096);
     Object.assign(luz.shadow.camera, { left: -60, right: 60, top: 46, bottom: -46, near: 5, far: 120 }); luz.shadow.bias = -0.0004; luz.shadow.normalBias = 0.04; scene.add(luz); scene.add(luz.target);
 

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { createAdditionalStands } from './apron-stands.js';
+import { createAdditionalStands } from './apron-stands.js?v=realismo-1';
 // Geometria interpretada das fotografias e da vista oblíqua Google Earth fornecida.
-export function buildTerminal({scene,box,line,tag,selectable,concrete,steel,glass,white,yellow}){
+export function buildTerminal({scene,box,line,tag,selectable,concrete,slab,steel,glass,white,yellow}){
 const group=new THREE.Group();group.name='Terminal Francisco Sá Carneiro — estudo arquitetónico';scene.add(group);
 const aluminium=new THREE.MeshStandardMaterial({color:'#e0e3df',metalness:.52,roughness:.37});
 const frame=new THREE.MeshStandardMaterial({color:'#cbd3d0',metalness:.75,roughness:.29});
 const glazing=new THREE.MeshStandardMaterial({color:'#305354',metalness:.65,roughness:.18});
 const wall=new THREE.MeshStandardMaterial({color:'#b4b5ab',roughness:.87});
 const asphalt=new THREE.MeshStandardMaterial({color:'#4c5253',roughness:.94});
-const concreteLight=new THREE.MeshStandardMaterial({color:'#d6d8cf',roughness:.8});
+const concreteLight=new THREE.MeshStandardMaterial({color:'#c2c3ba',roughness:.86});
 const dark=new THREE.MeshStandardMaterial({color:'#243b3b',metalness:.3,roughness:.4});
 function block(w,h,d,x,y,z,mat){return box(w,h,d,x,y,z,mat,group);}
 function tube(points,r,mat=frame){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const m=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(4,points.length*6),r,6,false),mat);m.castShadow=true;group.add(m);return m;}
@@ -96,6 +96,6 @@ for(let i=0;i<9;i++){const z=875+i*59,x=(i===0||i===8)?350:395;stands.push({code
 // Marcação vermelha de área de equipamento junto às mangas.
 const red=new THREE.MeshBasicMaterial({color:'#b95d4b'});line([[bx-7,z-15],[bx+6,z-15],[bx+6,z+17],[bx-7,z+17],[bx-7,z-15]],red,.35,.28);
 }
-const additional=createAdditionalStands({group,block,beam,line,bridge,tag,selectable,white,yellow,glazing,aluminium,frame,dark,concreteLight});stands.push(...additional.stands);
-tag('TERMINAL',[590,56,1110]);return {stands,group,updateApron:additional.update};
+const additional=createAdditionalStands({group,block,beam,line,bridge,tag,selectable,white,yellow,glazing,aluminium,frame,dark,concreteLight,slab});stands.push(...additional.stands);
+tag('TERMINAL',[590,56,1110]);return {stands,group,updateApron:additional.update,moveis:additional.moveis};
 }

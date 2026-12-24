@@ -4,8 +4,10 @@
 // que saem da central de triagem, fachada do terminal e caminho de circulação. Medidas em metros, à
 // escala de um avião real, mas sem reproduzir nenhum aeroporto nem nenhuma companhia em concreto.
 import * as THREE from 'three';
-import { fundir, geometriaPessoa } from './baggage-hall-model.js?v=bagagens-3';
-import { criarCaminho } from './sorting-hall-model.js?v=relatorio-1';
+import { criarCeu } from './realismo.js?v=realismo-1';
+import { criarHorizonte } from './paisagem.js?v=realismo-1';
+import { fundir, geometriaPessoa } from './baggage-hall-model.js?v=realismo-1';
+import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
 
 // Avião: s é a distância ao nariz, x é positivo para estibordo (o lado das portas de carga).
 export const A = {
@@ -57,6 +59,7 @@ export function rotaReboques(xc) {
 export function rotaRecuo(xc) { return criarCaminho([[xc, 0, P.Z_NARIZ + A.S_TREM], [xc, 0, P.Z_TAXI], [xc - 40, 0, P.Z_TAXI]], 18); }
 
 // ---------------------------------------------------------------------------
+const telaLetreiro = (w, h) => { const alt = Math.min(256, Math.floor(4096 * h / w)); return [Math.round(alt * w / h), alt]; };    // letreiros compridos: nunca mais de 4096 px
 function aleatorio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function tela(w, h, pintar) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -265,13 +268,11 @@ export function construirEstacionados(pai) {
 export function construirPlaca(scene, renderer) {
     const placa = new THREE.Group(); placa.name = 'Placa de estacionamento — maquete didática'; scene.add(placa);
     const M = (cor, rug = 0.8, met = 0, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: rug, metalness: met, ...extra });
-    const amb = tela(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7fb0dc'); gr.addColorStop(0.42, '#d6e6f1'); gr.addColorStop(0.5, '#eef2f2'); gr.addColorStop(0.53, '#a9a8a2'); gr.addColorStop(1, '#8a8983'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#fff8e6'; g.beginPath(); g.arc(330, 60, 16, 0, 7); g.fill(); });
-    amb.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(amb).texture; scene.environmentIntensity = 0.6; amb.dispose(); pm.dispose();
     const add = (geo, mat, x = 0, y = 0, z = 0, pai = placa, sombra = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sombra; m.receiveShadow = true; pai.add(m); return m; };
     const plano = (w, h, mat, x, y, z, ry = 0, pai = placa) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; pai.add(m); return m; };
     const horizontal = (w, d, mat, x, y, z, pai = placa) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; pai.add(m); return m; };
     const basico = (tex, extra = {}) => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, ...extra });
-    const letreiro = (texto, w, h, fundo, cor, x, y, z, ry = 0, pai = placa, fonte = 0.62) => plano(w, h, basico(tela(Math.round(256 * w / h), 256, (g, W, H) => {
+    const letreiro = (texto, w, h, fundo, cor, x, y, z, ry = 0, pai = placa, fonte = 0.62) => plano(w, h, basico(tela(...telaLetreiro(w, h), (g, W, H) => {
         g.fillStyle = fundo; g.fillRect(0, 0, W, H); g.fillStyle = cor; g.textAlign = 'center'; g.textBaseline = 'middle';
         let tam = H * fonte; g.font = `700 ${tam}px Arial, sans-serif`; const larg = g.measureText(texto).width; if (larg > W * 0.92) { tam *= W * 0.92 / larg; g.font = `700 ${tam}px Arial, sans-serif`; }
         g.fillText(texto, W / 2, H * 0.54);
@@ -283,8 +284,8 @@ export function construirPlaca(scene, renderer) {
     const tracejado = (x0, z0, x1, z1, larg, cor, cheio = 1.6, vazio = 2.4) => { const comp = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / comp, uz = (z1 - z0) / comp; for (let d = 0; d < comp; d += cheio + vazio) { const f = Math.min(comp, d + cheio); linha(x0 + ux * d, z0 + uz * d, x0 + ux * f, z0 + uz * f, larg, cor); } };
 
     // --- Céu, placa de betão, via de circulação e relva -------------------------------------------
-    const ceu = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: tela(32, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f8fd0'); gr.addColorStop(0.36, '#9cc4e6'); gr.addColorStop(0.5, '#dfeaf0'); gr.addColorStop(1, '#dfeaf0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }) }));
-    placa.add(ceu);
+    criarCeu(scene, renderer, { sol: [95, 120, 84], horizonte: '#cddbe2', zenite: '#3f7cbc', nuvens: 0.5, largura: 2048 }, { raio: 1500, ambiente: 0.6 });
+    criarHorizonte(placa);
     const betao = tela(1024, 1024, (g, w) => {
         g.fillStyle = '#b3b1aa'; g.fillRect(0, 0, w, w); ruido(g, w, w, 26000, ['#a5a39c', '#bfbdb6', '#9b9992', '#c8c6bf'], 1.7);
         const r = aleatorio(77); for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(70,68,64,${0.012 + r() * 0.022})`; g.beginPath(); g.ellipse(r() * w, r() * w, 30 + r() * 90, 14 + r() * 40, r() * 3, 0, 7); g.fill(); }
@@ -296,7 +297,6 @@ export function construirPlaca(scene, renderer) {
     horizontal(520, 34, M('#ffffff', 0.95, 0, { map: repetir(asfalto, 52, 3.4) }), 0, -0.004, 95);
     const relva = tela(512, 512, (g, w) => { g.fillStyle = '#6e8f52'; g.fillRect(0, 0, w, w); ruido(g, w, w, 9000, ['#5f8046', '#7c9c5e', '#688a4c', '#88a468'], 2.2); });
     horizontal(2400, 2400, M('#ffffff', 1, 0, { map: repetir(relva, 160, 160) }), 0, -0.06, 200);
-    horizontal(900, 300, M('#8d8c86', 1), 0, -0.03, -160);
     horizontal(240, 8.6, new THREE.MeshBasicMaterial({ color: '#2a2c2e', transparent: true, opacity: 0.22 }), 0, 0.006, 7.5);       // caminho de circulação
     linha(-120, 3.2, 120, 3.2, 0.15, '#f4f4f0'); linha(-120, 11.8, 120, 11.8, 0.15, '#f4f4f0'); tracejado(-120, 7.5, 120, 7.5, 0.12, '#f4f4f0');
     linha(-260, P.Z_TAXI, 260, P.Z_TAXI, 0.3, AMARELO); linha(-260, 78.6, 260, 78.6, 0.15, AMARELO); linha(-260, 78.2, 260, 78.2, 0.15, AMARELO);
@@ -342,7 +342,7 @@ export function construirPlaca(scene, renderer) {
     const matDentro = M('#ffffff', 0.8, 0, { vertexColors: true, side: THREE.DoubleSide, emissive: '#2a2d30' });
     const matPartes = M('#ffffff', 0.4, 0.25, { vertexColors: true, side: THREE.DoubleSide });
     const forros = [];
-    const gTrator = geometriaTrator(), gReboque = geometriaReboque(), gTapete = geometriasTapete(), gCondutor = geometriaPessoa(71, true);
+    const gTrator = geometriaTrator(), gReboque = geometriaReboque(), gTapete = geometriasTapete(), gCondutor = geometriaPessoa(71, true); gCondutor.userData = { papel: 'placa', semente: 71, sentado: true, assento: 0.95 };
     const lonaTex = tela(64, 256, (g) => { g.fillStyle = '#1c1d1f'; g.fillRect(0, 0, 64, 256); ruido(g, 64, 256, 500, ['#141516', '#2a2c2e'], 1.2); g.fillStyle = '#3a3d40'; for (let y = 0; y < 256; y += 32) g.fillRect(0, y, 64, 3); });
     const lugares = {};
 
@@ -420,8 +420,8 @@ export function construirPlaca(scene, renderer) {
     const mMarcas = add(fundir(marcas), M('#ffffff', 0.85, 0, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 0, 0, placa, false); mMarcas.receiveShadow = true;
 
     // --- Luz: sol alto do lado de estibordo, para iluminar as portas de carga ---------------------
-    scene.add(new THREE.HemisphereLight('#dcebf7', '#9c9a92', 0.95));
-    const sol = new THREE.DirectionalLight('#fff3dc', 2.6); sol.position.set(95, 120, 120); sol.target.position.set(0, 0, 36); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
+    scene.add(new THREE.HemisphereLight('#dcebf7', '#9c9a92', 0.45));
+    const sol = new THREE.DirectionalLight('#fff3dc', 3.1); sol.position.set(95, 120, 120); sol.target.position.set(0, 0, 36); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
     Object.assign(sol.shadow.camera, { left: -135, right: 135, top: 75, bottom: -75, near: 20, far: 420 }); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.08; scene.add(sol); scene.add(sol.target);
 
     return { placa, lugares, matPele, matPartes, forros, matPessoas, matMalas: M('#ffffff', 0.55, 0.05, { vertexColors: true }) };

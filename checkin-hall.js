@@ -3,10 +3,14 @@
 // por isso o que se vê é exatamente o que os programas do aluno decidiram. A cena só reparte,
 // dentro de cada minuto, os passos de quem anda: entrar no átrio, avançar na fila, ir ao balcão.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { geometriaMala, geometriaPessoa } from './baggage-hall-model.js?v=bagagens-3';
-import { criarCaminho } from './sorting-hall-model.js?v=relatorio-1';
-import { K, CAMINHOS_MALA, D_BALANCA, FILA, COMP_BAIAS, construirCheckin } from './checkin-hall-model.js?v=relatorio-1';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { geometriaMala, geometriaPessoa } from './baggage-hall-model.js?v=realismo-1';
+import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
+import { K, CAMINHOS_MALA, D_BALANCA, FILA, COMP_BAIAS, construirCheckin } from './checkin-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
 const COR_SEM_VOO = '#8a8f96', COR_ILEGIVEL = '#f4f4ee';
@@ -168,13 +172,15 @@ viewport.append(sala);
 const botaoAbrir = document.createElement('button');
 botaoAbrir.className = 'ck-abrir';
 botaoAbrir.textContent = '🧳 Check-in';
-viewport.append(botaoAbrir);
+empilharBotao(viewport, botaoAbrir, 3);
 const $ = id => sala.querySelector('#' + id);
 function hhmm(m) { m = Math.floor(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 const limpo = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
+let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador, bolas = null, aneis = null;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguido = null, aproximar = false;
 let malhasPessoa = [], malhasMala = [], objetos = [], poses = [], lugar = [];
@@ -184,7 +190,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98;
     sala.prepend(renderer.domElement);
     scene = new THREE.Scene();
@@ -193,6 +199,10 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 150;
     modelo = construirCheckin(scene, renderer);
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.ck-controlos'), antesDe: sala.querySelector('#ck-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(K.X0, 0, K.Z0), new THREE.Vector3(K.X1, K.ALTURA, K.Z1)), ignorar: [modelo.teto, modelo.fachada], fechada: true, envolvente: '#aeb6ba' });
+    aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
+    carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     marcador = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 36), new THREE.MeshBasicMaterial({ color: '#ffd400', depthTest: false, transparent: true }));
     marcador.rotation.x = Math.PI / 2; marcador.renderOrder = 5; marcador.visible = false; scene.add(marcador);
     const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2();
@@ -217,7 +227,7 @@ function ajustar() {
 }
 
 const VISTAS = {
-    geral: [[0, 32, 45], [0, 0, 3.5]], balcoes: [[0, 7.5, 6], [0, 1.6, -6.5]], fila: [[-19, 12, 17], [0, 0.6, 3.5]],
+    geral: [[17, 17, 33], [-2, 0.5, -1]], balcoes: [[0, 7.5, 6], [0, 1.6, -6.5]], fila: [[-19, 12, 17], [0, 0.6, 3.5]],
     coletor: [[-22, 6.5, -3.4], [-9, 0.6, -10.4]], entrada: [[19, 6, 9], [3, 1.4, 21]], apoio: [[-11, 6.5, 5.5], [-25, 0.8, -5]],
 };
 export function vista(nome) {
@@ -250,6 +260,7 @@ function carregar(registo) {
         const malha = new THREE.Mesh(geoPessoas[p.i % 28], modelo.matPessoas);
         malha.castShadow = true; malha.visible = false; malha.userData.reserva = p.reserva; scene.add(malha); objetos.push(malha); malhasPessoa.push(malha);
     }
+    vestir(elenco, scene, modelo.matPessoas);
     for (const mala of dados.malas) {
         const cor = mala.t === null ? COR_SEM_VOO : !mala.legivel ? COR_ILEGIVEL : mala.dono.cor, g = geosMala(Math.floor(acaso(mala.indice, 14) * 24), cor);
         const malha = new THREE.Mesh(g.sem, modelo.matMalas);
@@ -378,8 +389,8 @@ function colocarMala(mala, malha, tt) {
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < K.ALTURA - 0.3;
-    modelo.fachada.visible = camera.position.z < K.Z1 - 0.4;
+    modelo.teto.visible = camera.position.y < K.ALTURA - 1;
+    modelo.fachada.visible = camera.position.z < K.Z1 - 1;
     const n = desenharFixos(t);
     if (!dados) return;
     lugares(dados, t, lugar);
@@ -446,7 +457,7 @@ function animar(agora) {
     $('ck-embarque').hidden = !(window.boardingHall?.dados?.()?.origem === 'checkin');
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function seguir(reserva) {

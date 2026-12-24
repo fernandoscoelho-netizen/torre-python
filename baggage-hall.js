@@ -3,8 +3,12 @@
 // por isso o que se vê é exatamente o que o programa do aluno fez. A cena só decide o caminho
 // de cada mala dentro do minuto em que o registo diz que ela mudou de estado.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { G, pontoCircuito, pontoAlimentacao, COMPRIMENTO_ALIMENTACAO, geometriaMala, geometriaPessoa, construirSala } from './baggage-hall-model.js?v=bagagens-3';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { fundirEstaticos, gerirDesempenho } from './realismo.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { G, pontoCircuito, pontoAlimentacao, COMPRIMENTO_ALIMENTACAO, geometriaMala, geometriaPessoa, construirSala } from './baggage-hall-model.js?v=realismo-1';
 
 const V = 8;                                     // carrossel: metros por minuto simulado com o motor ligado
 const VF = 60;                                   // tapete de alimentação: metros por minuto
@@ -150,13 +154,15 @@ viewport.append(sala);
 const botaoAbrir = document.createElement('button');
 botaoAbrir.className = 'bh-abrir';
 botaoAbrir.textContent = '🧳 Sala de bagagens';
-viewport.append(botaoAbrir);
+empilharBotao(viewport, botaoAbrir, 1);
 const $ = id => sala.querySelector('#' + id);
 const NOMES_ESTADO = { no_porao: 'no porão', descarregada: 'descarregada', em_transporte: 'em transporte', em_espera: 'em espera', no_carrossel: 'no carrossel', entregue: 'entregue', inspecao: 'em inspeção' };
 function hhmm(m) { m = Math.floor(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
+let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguida = null;
 let malhasMala = new Map(), pessoas = [], lotes = [], operadores = [], objetos = [];
@@ -168,7 +174,7 @@ const COMP_RAMPA = Math.hypot(G.R_MALA - 1.02, 1.42 - 0.9), TOPO_RAMPA = pontoAl
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98;
     sala.prepend(renderer.domElement);
     scene = new THREE.Scene();
@@ -177,6 +183,11 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 170;
     modelo = construirSala(scene, renderer);
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bh-controlos'), antesDe: sala.querySelector('#bh-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(-G.X_LADO, 0, G.Z_PLACA), new THREE.Vector3(G.X_LADO, G.ALTURA + 0.6, G.Z_SAIDA)), ignorar: [modelo.teto], fechada: true, envolvente: '#aab1b3' });
+    aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
+    fundirEstaticos(modelo.teto); fundirEstaticos(modelo.sala, new Set([modelo.teto]));   // uma malha por material nas peças que não se mexem
+    carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     for (let i = 0; i < 4; i++) {                // um operador de pista em cada cais de carga
         const m = new THREE.Mesh(geometriaPessoa(900 + i, true), modelo.matPessoas);
         m.position.set(G.XS[i] + 1.05, 0, -28.9); m.rotation.y = -Math.PI / 2; m.castShadow = true; m.visible = false; scene.add(m); operadores.push(m);
@@ -208,7 +219,7 @@ export function vista(nome) {
     if (!camera) return;
     let x0 = 0;
     if (dados) { const voo = Object.keys(dados.voos)[0], tap = tapeteDoVoo(dados, voo, Math.min(t, dados.fim)) ?? Object.keys(dados.tapetes).find(c => dados.tapetes[c].entradas.length); x0 = modelo.carrosseis[tap]?.x ?? 0; }
-    const v = Array.isArray(nome) ? nome : { geral: [[0, 60, 47], [0, 0, -5]], passageiro: [[x0 - 13.5, 1.72, 18.6], [x0 + 2, 1.25, 7.5]], carrossel: [[x0 + 11.5, 7.4, 21], [x0 - 0.5, 0.8, 3]], tecnica: [[x0 + 13, 8.5, -45], [x0 + 1, 1, -22]] }[nome] ?? null;
+    const v = Array.isArray(nome) ? nome : { geral: [[-32, 30, 46], [2, 0, -3]], passageiro: [[x0 - 13.5, 1.72, 18.6], [x0 + 2, 1.25, 7.5]], carrossel: [[x0 + 11.5, 7.4, 21], [x0 - 0.5, 0.8, 3]], tecnica: [[x0 + 13, 8.5, -45], [x0 + 1, 1, -22]] }[nome] ?? null;
     if (!v) return;
     camera.position.set(...v[0]); controls.target.set(...v[1]); controls.update();
     if (!Array.isArray(nome)) $('bh-vista').value = nome;
@@ -347,7 +358,7 @@ function atualizarLotes(tt, tapeteAgora) {
             });
         });
         const n = Object.keys(modelo.carrosseis).indexOf(d);
-        if (n >= 0) operadores[n].visible = true;
+        if (n >= 0) { operadores[n].visible = true; operadores[n].userData.acao = aReproduzir ? 'carregar' : null; }
     }
     for (const l of lotes) {
         if (l.fase === 'fora') for (const v of l.veiculos) v.visivel = false;
@@ -451,6 +462,7 @@ function planear() {
         const malha = new THREE.Mesh(geoPessoas[i % 28], modelo.matPessoas); malha.castShadow = true; malha.visible = false; scene.add(malha); objetos.push(malha);
         return mala.dono = { chegada, trocos, fimVida, malha, pose: null };
     });
+    vestir(elenco, scene, modelo.matPessoas);
 }
 
 function carregar(registo) {
@@ -496,7 +508,7 @@ function desenharEcra(c, est, n, tt) {
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < G.ALTURA - 0.2;
+    modelo.teto.visible = camera.position.y < G.ALTURA - 0.7;
     if (!dados) return;
     const tapeteAgora = {}, noTapete = {}, pulso = 0.5 + 0.5 * Math.sin(performance.now() / 160);
     for (const voo of Object.keys(dados.voos)) tapeteAgora[voo] = tapeteDoVoo(dados, voo, t);
@@ -555,7 +567,7 @@ function animar(agora) {
     $('bh-play').textContent = aReproduzir ? 'Ⅱ' : '▶';
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function seguir(codigo) {

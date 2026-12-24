@@ -4,8 +4,10 @@
 // registo, e o painel da direita mostra o relatório que o programa do aluno entregou, com a
 // indicação dos indicadores que conferem com os dados do dia.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { C, construirCentro } from './ops-hall-model.js?v=relatorio-1';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { C, construirCentro } from './ops-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
 const ZONAS = [['checkin', 'Check-in'], ['triagem', 'Triagem'], ['embarque', 'Embarque'], ['placa', 'Placa'], ['relatorio', 'Relatório']];
@@ -123,18 +125,19 @@ viewport.append(sala);
 const botaoAbrir = document.createElement('button');
 botaoAbrir.className = 'op-abrir';
 botaoAbrir.textContent = '📊 Operações';
-viewport.append(botaoAbrir);
+empilharBotao(viewport, botaoAbrir, 6);
 const $ = id => sala.querySelector('#' + id);
 
 // ---------------------------------------------------------------------------
 // Cena
-let renderer = null, scene, camera, controls, modelo;
+let desempenho = null;
+let renderer = null, scene, camera, controls, modelo, pessoasGlb = null;
 let dados = null, t = 0, aReproduzir = false, ultimo = 0, ciclo = null;
 
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     sala.prepend(renderer.domElement);
     scene = new THREE.Scene();
@@ -143,6 +146,9 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 0.8; controls.maxDistance = 60;
     modelo = construirCentro(scene, renderer);
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.op-controlos'), antesDe: sala.querySelector('#op-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(C.X0, 0, C.Z0), new THREE.Vector3(C.X1, C.ALTURA, C.Z1)), ignorar: [modelo.teto, modelo.tras], fechada: true, folga: 0.5 });
+    import('./ops-hall-pessoas.js?v=camara-3').then(m => m.carregarPessoas(scene, modelo)).then(r => { pessoasGlb = r; }).catch(e => console.warn('Operações: modelos .glb não carregados', e));   // opcional
     new ResizeObserver(ajustar).observe(sala);
     ajustar(); vista('geral'); pintarTudo();
 }
@@ -357,11 +363,12 @@ function animar(agora) {
     const outras = [['checkinHall', 'Check-in'], ['sortingHall', 'Triagem'], ['boardingHall', 'Embarque'], ['rampHall', 'Placa']].filter(([n]) => window[n]?.dados?.());
     const chave = outras.map(o => o[0]).join();
     if ($('op-ir').dataset.chave !== chave) { $('op-ir').dataset.chave = chave; $('op-ir').hidden = !outras.length; $('op-ir').innerHTML = '<option value="">Ir para…</option>' + outras.map(([n, nome]) => `<option value="${n}">${nome}</option>`).join(''); }
-    modelo.teto.visible = camera.position.y < C.ALTURA - 0.2;
-    modelo.tras.visible = camera.position.z < C.Z1 - 0.2;
+    modelo.teto.visible = camera.position.y < C.ALTURA - 0.4;
+    modelo.tras.visible = camera.position.z < C.Z1 - 0.6;
     controls.update();
+    pessoasGlb?.atualizar(dt);
     pintarTudo(); cartoes();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function abrir() {

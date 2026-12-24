@@ -1,9 +1,9 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
 // Posições didáticas. Não representam a numeração oficial dos stands LPPR.
-export function createAdditionalStands({group,block,beam,line,bridge,tag,selectable,white,yellow,glazing,aluminium,frame,dark,concreteLight}){
+export function createAdditionalStands({group,block,beam,line,bridge,tag,selectable,white,yellow,glazing,aluminium,frame,dark,concreteLight,slab}){
 const stands=[],walkers=[];
 // Prolongamento da plataforma sob a fila de posições do pavilhão.
-block(380,.08,300,445,.14,1510,concreteLight);const red=new THREE.MeshBasicMaterial({color:'#bd6451'}),routeMat=new THREE.MeshStandardMaterial({color:'#3d7658',roughness:1}),safety=new THREE.MeshStandardMaterial({color:'#d29142',roughness:.8});
+block(380,.08,300,445,.12,1510,slab);const red=new THREE.MeshBasicMaterial({color:'#bd6451'}),routeMat=new THREE.MeshStandardMaterial({color:'#3d7658',roughness:1}),safety=new THREE.MeshStandardMaterial({color:'#d29142',roughness:.8});
 function local(center,heading,x,z){return [center[0]+Math.cos(heading)*x+Math.sin(heading)*z,center[1]-Math.sin(heading)*x+Math.cos(heading)*z];}
 function padText(text,center,heading){const c=document.createElement('canvas');c.width=512;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#ebc355';ctx.font='bold 104px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,80);const m=new THREE.Mesh(new THREE.PlaneGeometry(14,4.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.set(-Math.PI/2,0,-heading);m.position.set(center[0],.43,center[1]);group.add(m);}
 function segment(a,b,width,mat,y=.3){const dx=b[0]-a[0],dz=b[1]-a[1];const m=block(width,.07,Math.hypot(dx,dz),(a[0]+b[0])/2,y,(a[1]+b[1])/2,mat);m.rotation.y=Math.atan2(dx,dz);return m;}
@@ -27,5 +27,5 @@ makeStand({code:'W04',door:[411.4,793.2],center:[377.6,822.8],heading:Math.atan2
 // Mangas em leque nas faces expostas do pavilhão triangular.
 makeStand({code:'M01',door:[390,1437],center:[330,1437],heading:-Math.PI/2,type:'jetbridge',zone:'Pavilhão ao fundo'});
 for(let i=0;i<3;i++){const f=.2+i*.3,door=[393+207*f,1462+50*f];makeStand({code:'M0'+(i+2),door,center:[door[0]-.235*60,door[1]+.972*60],heading:Math.atan2(-.235,.972),type:'jetbridge',zone:'Pavilhão ao fundo',occupiedBy:i===0?'PY802':i===2?'PY804':null});}
-return {stands,update(time){for(const w of walkers){const u=(time*.65/w.length+w.offset)%1;w.mesh.position.copy(w.curve.getPointAt(u));const direction=w.curve.getTangentAt(u);w.mesh.rotation.y=Math.atan2(direction.x,direction.z);w.mesh.children[2].rotation.x=Math.sin(time*5+w.offset*10)*.28;w.mesh.children[3].rotation.x=-Math.sin(time*5+w.offset*10)*.28;}}};
+return {stands,moveis:walkers.map(w=>w.mesh),update(time){for(const w of walkers){const u=(time*.65/w.length+w.offset)%1;w.mesh.position.copy(w.curve.getPointAt(u));const direction=w.curve.getTangentAt(u);w.mesh.rotation.y=Math.atan2(direction.x,direction.z);w.mesh.children[2].rotation.x=Math.sin(time*5+w.offset*10)*.28;w.mesh.children[3].rotation.x=-Math.sin(time*5+w.offset*10)*.28;}}};
 }

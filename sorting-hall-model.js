@@ -5,7 +5,7 @@
 // Os nós e os troços têm os mesmos códigos do grafo que o aluno recebe em consultar_rede().
 // 1 unidade = 1 metro. Não reproduz as instalações técnicas reais do aeroporto.
 import * as THREE from 'three';
-import { fundir, geometriaPessoa } from './baggage-hall-model.js?v=bagagens-3';
+import { fundir, geometriaPessoa } from './baggage-hall-model.js?v=realismo-1';
 
 const Y = 2.4, YS = 0.95, ZA = -10, ZB = 4, ZR = -23, XL = -45, XR = 41, XS = [-27, -9, 9, 27];
 export const T = {
@@ -365,7 +365,7 @@ export function construirCentral(scene, renderer) {
     const novoReboque = () => add(geoReboque, matVeiculos), novoTrator = () => add(geoTrator, matVeiculos);
 
     // --- Luz ----------------------------------------------------------------------------
-    scene.add(new THREE.HemisphereLight('#ffffff', '#8f8d86', 1.15));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#8f8d86', 0.75));
     const luz = new THREE.DirectionalLight('#fff6e6', 1.75); luz.position.set(-26, 52, 30); luz.target.position.set(-4, 0, 2); luz.castShadow = true; luz.shadow.mapSize.set(4096, 4096);
     Object.assign(luz.shadow.camera, { left: -72, right: 72, top: 48, bottom: -48, near: 5, far: 140 }); luz.shadow.bias = -0.0004; luz.shadow.normalBias = 0.05; scene.add(luz); scene.add(luz.target);
 

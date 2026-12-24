@@ -3,9 +3,13 @@
 // por isso o que se vê é exatamente o que os objetos do aluno decidiram. A cena só reparte,
 // dentro de cada minuto, os passos de quem anda: avançar na fila, passar no pórtico, ir até à porta.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { criarCaminho } from './sorting-hall-model.js?v=relatorio-1';
-import { K, FILAS, FILAS_PORTA, CADEIRAS, lugarEmTerra, lugarNaLoja, geometriaPassageiro, geometriaTabuleiro, construirEmbarque } from './boarding-hall-model.js?v=relatorio-1';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
+import { K, FILAS, FILAS_PORTA, CADEIRAS, lugarEmTerra, lugarNaLoja, geometriaPassageiro, geometriaTabuleiro, construirEmbarque } from './boarding-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
 const T_AVANCO = 0.25;                           // minutos que a fila demora a avançar um lugar
@@ -254,13 +258,15 @@ viewport.append(sala);
 const botaoAbrir = document.createElement('button');
 botaoAbrir.className = 'bd-abrir';
 botaoAbrir.textContent = '🛂 Embarque';
-viewport.append(botaoAbrir);
+empilharBotao(viewport, botaoAbrir, 5);
 const $ = id => sala.querySelector('#' + id);
 function hhmm(m) { m = Math.floor(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 const limpo = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
+let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador, bolas = null, aneis = null;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguido = null, aproximar = false, portaVista = 'G21';
 let malhasPessoa = [], objetos = [], poses = [], tabuleiros = {};
@@ -270,7 +276,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vect
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98;
     sala.prepend(renderer.domElement);
     scene = new THREE.Scene();
@@ -279,6 +285,10 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 330;
     modelo = construirEmbarque(scene, renderer);
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bd-controlos'), antesDe: sala.querySelector('#bd-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(K.X0, 0, K.Z0), new THREE.Vector3(K.X1, K.ALTURA, K.Z1 + 3)), limites: new THREE.Box3(new THREE.Vector3(K.X0, K.Y_PLACA, -45), new THREE.Vector3(K.X1 + 20, 14, 95)), ignorar: [modelo.teto, modelo.fundo], piso: K.Y_PLACA });
+    aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
+    carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     for (const codigo of Object.keys(K.LINHAS)) { const m = new THREE.Mesh(geometriaTabuleiro(Object.keys(tabuleiros).length + 1), modelo.matTabuleiro); m.castShadow = true; m.visible = false; scene.add(m); tabuleiros[codigo] = m; }
     marcador = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 36), new THREE.MeshBasicMaterial({ color: '#ffd400', depthTest: false, transparent: true }));
     marcador.rotation.x = Math.PI / 2; marcador.renderOrder = 5; marcador.visible = false; scene.add(marcador);
@@ -304,7 +314,7 @@ function ajustar() {
 }
 
 const VISTAS = {
-    geral: [[-15, 118, 112], [-15, 0, 2]], seguranca: [[-109, 27, 13], [-106, 0, -10.5]], raiox: [[-106.6, 2.7, -9.7], [-101, 1.1, -12.8]], corredor: [[-84, 3.4, -14.2], [-30, 1.5, -8]],
+    geral: [[-15, 118, 112], [-15, 0, 2]], seguranca: [[-93, 11, 0.5], [-106, 0.4, -11]], raiox: [[-106.6, 2.7, -9.7], [-101, 1.1, -12.8]], corredor: [[-84, 3.4, -14.2], [-30, 1.5, -8]],
 };
 const vistaDaPorta = g => { const x = K.PORTAS[g]; return [[x - 3, 6.6, -14.6], [x + 7.5, 1, -3]]; };
 export function vista(nome) {
@@ -329,6 +339,7 @@ function carregar(registo) {
         const malha = new THREE.Mesh(geoPessoas[k].pe, modelo.matPessoas);
         malha.castShadow = true; malha.visible = false; malha.userData.reserva = p.reserva; malha.userData.geos = geoPessoas[k]; scene.add(malha); objetos.push(malha); malhasPessoa.push(malha);
     }
+    vestir(elenco, scene, modelo.matPessoas);
     const n = dados.passageiros.length;
     bolas = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), n); bolas.frustumCulled = false; scene.add(bolas);
     aneis = new THREE.InstancedMesh(new THREE.TorusGeometry(0.36, 0.035, 6, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b30', toneMapped: false }), n); aneis.frustumCulled = false; scene.add(aneis);
@@ -443,8 +454,8 @@ function desenharFixos(tt, n) {
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < K.ALTURA - 0.3;
-    modelo.fundo.visible = camera.position.z > K.Z0 + 0.4;
+    modelo.teto.visible = camera.position.y < K.ALTURA - 0.6;
+    modelo.fundo.visible = camera.position.z > K.Z0 + 0.6;
     modelo.focar(controls.target.x, controls.target.z);
     const n = dados ? contar(dados, t) : null;
     desenharFixos(t, n);
@@ -529,7 +540,7 @@ function animar(agora) {
     $('bd-operacoes').hidden = !window.opsHall?.dados?.();
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function seguir(reserva) {

@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
 import {routesForStand,runwayExit} from './ground-routes.js';
 // Same bounded, tangent-continuous routes as the daily flights.
 const touchdownZ=-1140,taxi=routesForStand({code:'P04',type:'jetbridge',x:395,z:1052}).arrival;

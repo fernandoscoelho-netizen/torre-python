@@ -3,9 +3,13 @@
 // por isso o que se vê é exatamente o que os programas do aluno decidiram. A cena só reparte,
 // dentro de cada minuto, o movimento dos reboques, dos tapetes e de cada mala até ao seu lugar no porão.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { geometriaMala } from './baggage-hall-model.js?v=bagagens-3';
-import { A, P, lugarNoPorao, lugarNoReboque, construirPlaca } from './ramp-hall-model.js?v=relatorio-1';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { geometriaMala } from './baggage-hall-model.js?v=realismo-1';
+import { A, P, lugarNoPorao, lugarNoReboque, construirPlaca } from './ramp-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
 const T_CARGA = 0.36, T_DESCARGA = 0.5;             // minutos que uma mala demora do reboque ao porão e do porão ao reboque
@@ -196,7 +200,7 @@ viewport.append(sala);
 const botaoAbrir = document.createElement('button');
 botaoAbrir.className = 'rp-abrir';
 botaoAbrir.textContent = '✈ Placa';
-viewport.append(botaoAbrir);
+empilharBotao(viewport, botaoAbrir, 4);
 const $ = id => sala.querySelector('#' + id);
 function hhmm(m) { m = Math.floor(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 const limpo = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
@@ -204,6 +208,8 @@ const num = (v, casas = 1) => Number(v).toFixed(casas).replace('.', ',');
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
+let elenco = null;
 let renderer = null, scene, camera, controls, modelo, marcador;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, escolhido = '', atual = null, vistaAtual = 'geral', raioX = false;
 let malhasMala = [];
@@ -213,7 +219,7 @@ const _a = {}, _b = {}, _u = {};
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
     sala.prepend(renderer.domElement);
     scene = new THREE.Scene();
@@ -222,6 +228,10 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.015; controls.minDistance = 2; controls.maxDistance = 420;
     modelo = construirPlaca(scene, renderer);
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.rp-controlos'), antesDe: sala.querySelector('#rp-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(-120, 0, -4), new THREE.Vector3(120, 13, 76)), limites: new THREE.Box3(new THREE.Vector3(-150, 0, -30), new THREE.Vector3(150, 16, 125)) });
+    aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
+    carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     marcador = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 4), new THREE.MeshBasicMaterial({ color: '#ffd400', toneMapped: false }));
     marcador.rotation.x = Math.PI; marcador.visible = false; scene.add(marcador);
     const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2();
@@ -457,7 +467,7 @@ function desenhar() {
     if (!dados) { marcador.visible = false; return; }
     if (atual && !atual.visivel) desenharFicha(atual, centragem(dados, atual, t));
     dados.malas.forEach((m, i) => { malhasMala[i].visible = colocarMala(m, malhasMala[i]); });
-    for (const lg of Object.values(modelo.lugares)) { const p = poses[lg.codigo]; for (const nome of ['frente', 'tras']) if (p.ativo[nome]) lg.tapetes[nome].lona.offset.y = (p.ativo[nome] * t * 14) % 1; }
+    for (const lg of Object.values(modelo.lugares)) { const p = poses[lg.codigo]; for (const nome of ['frente', 'tras']) { for (const m of lg.tapetes[nome].equipa.children) m.userData.acao = p.ativo[nome] && aReproduzir ? 'carregar' : null; if (p.ativo[nome]) lg.tapetes[nome].lona.offset.y = (p.ativo[nome] * t * 14) % 1; } }
     const pa = atual?.visivel ? poses[atual.lugar].aviao : null;
     marcador.visible = !!pa?.v && camera.position.distanceTo(controls.target) > 60;
     if (marcador.visible) { const c = Math.cos(pa.ry), s = Math.sin(pa.ry); marcador.position.set(pa.x + 17 * s, 9.6 + Math.sin(performance.now() / 320) * 0.35, pa.z + 17 * c); marcador.rotation.y = performance.now() / 900; }
@@ -487,7 +497,7 @@ function animar(agora) {
     $('rp-operacoes').hidden = !window.opsHall?.dados?.();
     controls.update();
     desenhar();
-    renderer.render(scene, camera);
+    (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera);
 }
 
 export function abrir() {

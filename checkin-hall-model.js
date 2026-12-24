@@ -4,8 +4,8 @@
 // painel de partidas, apoio ao cliente e acesso ao controlo de segurança. Medidas em metros,
 // à escala de um átrio real, mas sem reproduzir nenhum aeroporto em concreto.
 import * as THREE from 'three';
-import { fundir, geometriaPessoa } from './baggage-hall-model.js?v=bagagens-3';
-import { criarCaminho } from './sorting-hall-model.js?v=relatorio-1';
+import { fundir, geometriaPessoa } from './baggage-hall-model.js?v=realismo-1';
+import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
 
 export const K = {
     X0: -30, X1: 30, Z0: -14, Z1: 26, ALTURA: 9,
@@ -33,6 +33,7 @@ export const COMP_BAIAS = criarCaminho([...BAIAS, [13, 0, 7.5]], 0.5).comp - 3.5
 export const ENTRADA_FILA = [9.5, 7.5];
 
 // ---------------------------------------------------------------------------
+const telaLetreiro = (w, h) => { const alt = Math.min(256, Math.floor(4096 * h / w)); return [Math.round(alt * w / h), alt]; };    // letreiros compridos: nunca mais de 4096 px
 function aleatorio(semente) { let s = semente >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function tela(w, h, pintar) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -78,7 +79,7 @@ export function geometriaAgente(semente) {
     p.push(peca(cx(0.07, 0.22, 0.02), realce, 0, 1.3, 0.125 * lg), peca(cx(0.16, 0.05, 0.03), '#f2f2ee', 0, 1.44, 0.1 * lg));
     p.push(peca(cil(0.05, 0.055, 0.08, 8), pele, 0, 1.5, 0)); p.push(peca(new THREE.SphereGeometry(0.105, 12, 10), pele, 0, 1.63, 0));
     p.push(peca(new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * (r() < 0.5 ? 0.62 : 0.48)), cabelo, 0, 1.64, -0.012));
-    const g = fundir(p); g.scale(e, e, e); return g;
+    const g = fundir(p); g.scale(e, e, e); g.userData = { papel: 'agente', semente }; return g;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,7 +97,7 @@ export function construirCheckin(scene, renderer) {
     const objetos = [], metal = [];              // peças fundidas no fim
     const matPessoas = M('#ffffff', 0.8, 0, { vertexColors: true }), matBaias = M('#ffffff', 0.4, 0.5, { vertexColors: true });
     const basico = (tex, extra = {}) => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, ...extra });
-    const letreiro = (texto, w, h, fundo, cor, x, y, z, ry = 0, pai = atrio, fonte = 0.62) => plano(w, h, basico(tela(Math.round(256 * w / h), 256, (g, W, H) => {
+    const letreiro = (texto, w, h, fundo, cor, x, y, z, ry = 0, pai = atrio, fonte = 0.62) => plano(w, h, basico(tela(...telaLetreiro(w, h), (g, W, H) => {
         g.fillStyle = fundo; g.fillRect(0, 0, W, H); g.fillStyle = cor; g.textAlign = 'center'; g.textBaseline = 'middle';
         let tam = H * fonte; g.font = `600 ${tam}px Arial, sans-serif`; const larg = g.measureText(texto).width; if (larg > W * 0.92) { tam *= W * 0.92 / larg; g.font = `600 ${tam}px Arial, sans-serif`; }
         g.fillText(texto, W / 2, H * 0.54);
@@ -210,7 +211,7 @@ export function construirCheckin(scene, renderer) {
         const cnvB = document.createElement('canvas'); cnvB.width = 320; cnvB.height = 128; const texB = new THREE.CanvasTexture(cnvB); texB.colorSpace = THREE.SRGBColorSpace; texB.anisotropy = 8;
         const mostrador = plano(0.5, 0.2, basico(texB), xb, 1.12, -5.05); mostrador.rotation.x = -0.35;
         objetos.push(peca(cx(0.56, 0.26, 0.05), GRAFITE, xb, 1.12, -5.085, -0.35), peca(cx(0.05, 1.0, 0.05), INOX_ESC, xb + 0.5, 0.5, -5.1), peca(cx(0.5, 0.05, 0.05), INOX_ESC, xb + 0.25, 1.0, -5.1));
-        const agente = add(geometriaAgente(40 + i), matPessoas, xs, 0, K.Z_AGENTE);
+        const agente = add(geometriaAgente(40 + i), matPessoas, xs, 0, K.Z_AGENTE); agente.userData.acao = 'teclar';
         // aviso de balcão fechado: fita à frente e placa no tampo
         const fechado = new THREE.Group(); fechado.visible = false; atrio.add(fechado);
         add(fundir([peca(cil(0.03, 0.03, 0.95, 8), INOX, x - 1.55, 0.475, -4.1), peca(cil(0.03, 0.03, 0.95, 8), INOX, x + 1.25, 0.475, -4.1), peca(cil(0.17, 0.17, 0.03, 14), INOX_ESC, x - 1.55, 0.015, -4.1), peca(cil(0.17, 0.17, 0.03, 14), INOX_ESC, x + 1.25, 0.015, -4.1), peca(cx(2.8, 0.06, 0.012), '#b3261e', x - 0.15, 0.9, -4.1)]), matBaias, 0, 0, 0, fechado);
@@ -287,7 +288,7 @@ export function construirCheckin(scene, renderer) {
     add(fundir(metal), M('#ffffff', 0.35, 0.7, { vertexColors: true, side: THREE.DoubleSide }));
 
     // --- Luz: claridade geral e sol pela fachada ---------------------------------------------
-    scene.add(new THREE.HemisphereLight('#ffffff', '#b3ab9c', 0.95));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#b3ab9c', 0.65));
     const sol = new THREE.DirectionalLight('#fff1d8', 2.3); sol.position.set(22, 34, 40); sol.target.position.set(0, 0, 2); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
     Object.assign(sol.shadow.camera, { left: -40, right: 40, top: 30, bottom: -30, near: 5, far: 120 }); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.05; scene.add(sol); scene.add(sol.target);
 

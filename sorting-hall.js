@@ -3,9 +3,13 @@
 // por isso o que se vê é exatamente o que o programa do aluno fez. A cena só reparte, dentro
 // de cada minuto, as malas que o registo diz terem mudado de troço nesse minuto.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { geometriaMala } from './baggage-hall-model.js?v=bagagens-3';
-import { T, NOS, CAMINHOS, construirCentral } from './sorting-hall-model.js?v=relatorio-1';
+import { OrbitControls } from './vendor/OrbitControls.js?v=188';
+import { gerirDesempenho } from './realismo.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
+import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
+import { geometriaMala } from './baggage-hall-model.js?v=realismo-1';
+import { T, NOS, CAMINHOS, construirCentral } from './sorting-hall-model.js?v=realismo-1';
 import { prepararScada, desenharScada, zonaEm } from './sorting-scada.js?v=relatorio-1';
 
 const H = 1 / 16;                                // intervalo mínimo entre duas malas no mesmo ponto (minutos)
@@ -195,7 +199,7 @@ viewport.append(sala);
 const botaoAbrir = document.createElement('button');
 botaoAbrir.className = 'sh-abrir';
 botaoAbrir.textContent = '🔀 Central de triagem';
-viewport.append(botaoAbrir);
+empilharBotao(viewport, botaoAbrir, 2);
 const $ = id => sala.querySelector('#' + id);
 const NOMES_ESTADO = { no_checkin: 'no check-in', em_tapete: 'em tapete', triada: 'na saída certa', errada: 'na saída errada', inspecao: 'em inspeção' };
 function hhmm(m) { m = Math.floor(m); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
@@ -203,6 +207,7 @@ const limpo = s => String(s).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')
 
 // ---------------------------------------------------------------------------
 // Cena
+let desempenho = null;
 let renderer = null, scene, camera, controls, modelo, marcador;
 let dados = null, t = 0, fimVisual = 0, aReproduzir = false, ultimo = 0, ciclo = null, seguida = null;
 let malhasMala = new Map(), objetos = [], comboios = {}, aproximar = false;
@@ -214,7 +219,7 @@ const poseA = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(
 function construir() {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98;
     renderer.domElement.classList.add('sh-3d'); sala.prepend(renderer.domElement);
     scene = new THREE.Scene();
@@ -223,6 +228,10 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 210;
     modelo = construirCentral(scene, renderer);
+    aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas, modelo.matRota, modelo.matAvaria] });
+    carregarElenco().then(e => vestir(e, scene, modelo.matPessoas, { tirarSalto: false }));   // pessoal com modelos animados (Quaternius, CC0)
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.sh-controlos'), antesDe: sala.querySelector('#sh-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(T.X0, 0, T.Z0), new THREE.Vector3(T.X1, T.ALTURA, T.Z1)), ignorar: [modelo.teto], fechada: true, envolvente: '#a4abad' });
     SAIDAS.forEach((s, i) => {                   // um trator e três reboques no cais de cada saída
         const x = T.XS[i], c = new THREE.CatmullRomCurve3([[x - 9, 0], [x - 3, 0], [x + 3, 0], [x + 6.6, 0], [x + 8.8, 0.25], [x + 11.8, 4.9], [x + 15, 6], [62, 6], [84, 6]].map(([px, dz]) => new THREE.Vector3(px, 0, T.Z_CAIS + dz)), false, 'centripetal');
         c.arcLengthDivisions = 500;
@@ -511,6 +520,7 @@ function desenharFixos(tt) {                      // equipamento: tapetes, faró
         for (const tau of dados?.desvios[codigo] ?? []) { if (tau > tt + 0.05) break; k = Math.max(k, 1 - Math.abs(tt - tau) / 0.05); }
         no.braco.rotation.y = -Math.PI / 2 * suave(k * 1.6);
     }
+    for (const m of modelo.operadores) m.userData.acao = aReproduzir ? 'carregar' : null;
     modelo.tecnico.visible = modelo.caixaFerramentas.visible = !!avaria;
     if (avaria) { const [x, z] = avaria.pedestal; modelo.tecnico.position.set(x + 0.55, 0, z + 0.35); modelo.tecnico.rotation.y = -Math.PI / 2; modelo.caixaFerramentas.position.set(x + 0.2, 0, z + 0.8); }
     const n = dados ? contar(dados, tt) : contar0();
@@ -522,7 +532,7 @@ function desenharFixos(tt) {                      // equipamento: tapetes, faró
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < T.ALTURA - 0.3;
+    modelo.teto.visible = camera.position.y < T.ALTURA - 2.2;
     atualizarComboios(t);
     if (dados) atualizarTapetes(t);
     const n = desenharFixos(t);
@@ -569,7 +579,7 @@ function animar(agora) {
     if (voo) { voo.k = Math.min(1, voo.k + dt / 0.9); const e = suave(voo.k); camera.position.lerpVectors(voo.p0, voo.p1, e); controls.target.lerpVectors(voo.a0, voo.a1, e); if (voo.k >= 1) voo = null; }
     controls.update();
     desenhar();
-    if (!modoScada || rectCctv) renderer.render(scene, camera);
+    if (!modoScada || rectCctv) { (desempenho ??= gerirDesempenho(renderer, scene))(agora); renderer.render(scene, camera); }
 }
 
 export function seguir(codigo) {

@@ -113,7 +113,7 @@ let nivel = 0;
 try { nivel = Math.max(0, Math.min(3, Number(sessionStorage.getItem('porto-python.qualidade')) || 0)); } catch { /* sem armazenamento */ }
 export const qualidade = () => nivel;
 export function gerirDesempenho(renderer, scene) {
-    let anterior = 0, soma = 0, n = 0, aplicado = -1, quadro = 0, mapas = null;
+    let anterior = 0, soma = 0, n = 0, pior = 0, arranque = 5, aplicado = -1, quadro = 0, mapas = null;
     renderer.shadowMap.autoUpdate = false;
     const aplicar = () => {
         const q = NIVEIS[nivel]; aplicado = nivel;
@@ -125,10 +125,14 @@ export function gerirDesempenho(renderer, scene) {
     // chamar uma vez por imagem, imediatamente antes de renderer.render
     return agora => {
         const dt = agora - anterior; anterior = agora;
-        if (dt > 0 && dt < 1000 && !document.hidden) {
-            soma += dt; n++;
-            if (n >= 50) { const media = soma / n; soma = n = 0; if (media > 36 && nivel < 3) { nivel++; try { sessionStorage.setItem('porto-python.qualidade', nivel); } catch { /* idem */ } } }
-        } else soma = n = 0;
+        if (dt > 0 && dt < 3000 && !document.hidden) {
+            if (arranque > 0) arranque--;                                          // as primeiras imagens incluem a compilação dos materiais
+            else { soma += dt; n++; pior = Math.max(pior, dt); }
+            if (n >= 50 || (n > 5 && soma > 5000)) {                                // média sem a pior imagem, para um soluço isolado não contar
+                const media = (soma - pior) / (n - 1); soma = n = pior = 0;
+                if (media > 36 && nivel < 3) { nivel++; try { sessionStorage.setItem('porto-python.qualidade', nivel); } catch { /* idem */ } }
+            }
+        } else { soma = n = pior = 0; arranque = 5; }
         if (aplicado !== nivel) aplicar();
         renderer.shadowMap.needsUpdate = quadro++ % NIVEIS[nivel].cada === 0;
     };

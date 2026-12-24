@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js?v=188';
 import { gerirDesempenho } from './realismo.js?v=realismo-1';
-import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
 import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
 import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
 import { K, FILAS, FILAS_PORTA, CADEIRAS, lugarEmTerra, lugarNaLoja, geometriaPassageiro, geometriaTabuleiro, construirEmbarque } from './boarding-hall-model.js?v=realismo-1';
@@ -285,7 +285,8 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 330;
     modelo = construirEmbarque(scene, renderer);
-    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bd-controlos'), antesDe: sala.querySelector('#bd-fechar') });
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bd-controlos'), antesDe: sala.querySelector('#bd-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(K.X0, 0, K.Z0), new THREE.Vector3(K.X1, K.ALTURA, K.Z1 + 3)), limites: new THREE.Box3(new THREE.Vector3(K.X0, K.Y_PLACA, -45), new THREE.Vector3(K.X1 + 20, 14, 95)), ignorar: [modelo.teto, modelo.fundo], piso: K.Y_PLACA });
     aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
     carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     for (const codigo of Object.keys(K.LINHAS)) { const m = new THREE.Mesh(geometriaTabuleiro(Object.keys(tabuleiros).length + 1), modelo.matTabuleiro); m.castShadow = true; m.visible = false; scene.add(m); tabuleiros[codigo] = m; }
@@ -453,8 +454,8 @@ function desenharFixos(tt, n) {
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < K.ALTURA - 0.3;
-    modelo.fundo.visible = camera.position.z > K.Z0 + 0.4;
+    modelo.teto.visible = camera.position.y < K.ALTURA - 0.6;
+    modelo.fundo.visible = camera.position.z > K.Z0 + 0.6;
     modelo.focar(controls.target.x, controls.target.z);
     const n = dados ? contar(dados, t) : null;
     desenharFixos(t, n);

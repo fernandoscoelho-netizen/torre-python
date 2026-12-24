@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js?v=188';
 import { gerirDesempenho } from './realismo.js?v=realismo-1';
-import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
 import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
 import { geometriaMala } from './baggage-hall-model.js?v=realismo-1';
 import { A, P, lugarNoPorao, lugarNoReboque, construirPlaca } from './ramp-hall-model.js?v=realismo-1';
@@ -228,7 +228,8 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.015; controls.minDistance = 2; controls.maxDistance = 420;
     modelo = construirPlaca(scene, renderer);
-    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.rp-controlos'), antesDe: sala.querySelector('#rp-fechar') });
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.rp-controlos'), antesDe: sala.querySelector('#rp-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(-120, 0, -4), new THREE.Vector3(120, 13, 76)), limites: new THREE.Box3(new THREE.Vector3(-150, 0, -30), new THREE.Vector3(150, 16, 125)) });
     aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
     carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     marcador = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 4), new THREE.MeshBasicMaterial({ color: '#ffd400', toneMapped: false }));

@@ -4,6 +4,7 @@ import { buildTerminal } from './terminal.js?v=realismo-1';
 import { criarAviao,animarAviao,criarFumoPneus } from './aviao.js?v=realismo-1';
 import { criarCeu,texturaCeu,fundirEstaticos,gerirDesempenho } from './realismo.js?v=realismo-1';
 import { criarPaisagem,criarPista,comGrao } from './paisagem.js?v=realismo-1';
+import { criarAlturas,malhasFixas } from './colisao.js?v=camara-3';
 import { geoToLocal,localToGeo,northOffsetRadians } from './geo.js';
 import { sampleLanding,totalDuration,phases } from './landing-simulation.js';
 import { createDayRenderer } from './daily-trajectories.js?v=realismo-1';
@@ -147,6 +148,12 @@ let enquadramento='';
 function enquadrar(ativo){let dx=0,dy=0;if(ativo){const r=root.getBoundingClientRect(),p=document.getElementById('flight-player').getBoundingClientRect(),l=document.querySelector('aside.detail')?.getBoundingClientRect();let baixo=r.bottom,direita=r.right;if(p.width&&p.left<r.right&&p.right>r.left&&p.top<r.bottom&&p.top>r.top+r.height*.35)baixo=p.top;if(l&&l.width&&l.top<baixo&&l.bottom>r.top&&l.left<r.right&&l.left>r.left+r.width*.55)direita=l.left;dx=Math.round((direita-r.right)/2);dy=Math.round((baixo-r.bottom)/2);}
 const chave=dx||dy?[viewportWidth,viewportHeight,dx,dy].join():'';if(chave===enquadramento)return;enquadramento=chave;if(chave)camera.setViewOffset(viewportWidth,viewportHeight,-dx,-dy,viewportWidth,viewportHeight);else camera.clearViewOffset();}
 let previous=performance.now();const projected=new THREE.Vector3();const direction=new THREE.Vector3();
+// A câmara passa por cima dos edifícios, torres e aviões parados, em vez de os atravessar. Devolve a altura livre por baixo dela.
+let alturas=null,tolerancia=0;const ultimaCamara=new THREE.Vector3();
+setTimeout(async()=>{const fora=new Set(scene.children.filter(o=>o.userData.flightCode||o===moving));scene.updateMatrixWorld(true);
+const malhas=malhasFixas(scene,fora).filter(m=>!m.isInstancedMesh&&!m.material.transparent);alturas=await criarAlturas(malhas,new THREE.Box3(new THREE.Vector3(-300,2,-1200),new THREE.Vector3(1100,150,2200)));},1500);
+function sobrevoar(){const p=camera.position;if(!alturas)return 1e4;const h=alturas(p.x,p.z),falta=Math.max(0,h-p.y),salto=p.distanceTo(ultimaCamara)>.45*Math.max(60,ultimaCamara.distanceTo(controls.target));
+tolerancia=salto?falta:Math.min(tolerancia,falta);if(falta>tolerancia){p.y=h-tolerancia;camera.lookAt(controls.target);}ultimaCamara.copy(p);return h?Math.max(3,p.y-h+3):1e4;}
 function animate(now){requestAnimationFrame(animate);const dt=document.hidden?0:Math.min((now-previous)/1000,.25);previous=now;const salaAberta=document.querySelector('.aberta')!==null;
 if(fly){fly.t=Math.min(1,fly.t+dt/.95);const a=fly.t*fly.t*(3-2*fly.t);camera.position.lerpVectors(fly.from,fly.to,a);controls.target.lerpVectors(fly.start,fly.target,a);if(fly.t>=1)fly=null;}
 if(running&&!paused){elapsed=Math.min(playbackStopTime,elapsed+dt*speedMultiplier);if(elapsed>=playbackStopTime){running=false;paused=false;}}
@@ -154,9 +161,9 @@ if(!document.getElementById('flight-player').hidden){const state=renderSimulatio
 }
 enquadrar(!document.getElementById('flight-player').hidden);
 if(salaAberta)return;                                   // com uma sala aberta por cima, o mapa não gasta a placa gráfica
-daily3D.update(now,!document.getElementById('flight-player').hidden);updateApron(now/1000);paisagem.atualizar(now/1000);controls.update();
+daily3D.update(now,!document.getElementById('flight-player').hidden);updateApron(now/1000);paisagem.atualizar(now/1000);controls.update();const livre=sobrevoar();
 // Plano próximo conforme a distância: evita que as marcas pintadas tremam nas vistas de longe.
-const perto=THREE.MathUtils.clamp(Math.min(camera.position.distanceTo(controls.target)*.05,camera.position.y*.4),1.2,140);if(Math.abs(perto-camera.near)>camera.near*.12){camera.near=perto;camera.updateProjectionMatrix();}ajustarSombra();
+const perto=THREE.MathUtils.clamp(Math.min(camera.position.distanceTo(controls.target)*.05,camera.position.y*.4,livre*.6),1.2,140);if(Math.abs(perto-camera.near)>camera.near*.12){camera.near=perto;camera.updateProjectionMatrix();}ajustarSombra();
 for(const label of labels){if(label.sourcePlane)label.pos.copy(label.sourcePlane.position).add(new THREE.Vector3(0,15,0));projected.copy(label.pos).project(camera);direction.copy(label.pos).sub(camera.position);const visible=labelsVisible&&(!label.sourcePlane||label.sourcePlane.visible)&&camera.position.distanceTo(label.pos)<label.maxDistance&&projected.z<1&&projected.z>-1&&Math.abs(projected.x)<1&&Math.abs(projected.y)<1&&direction.dot(camera.getWorldDirection(new THREE.Vector3()))>0;label.el.style.display=(visible&&(!label.dayOnly||document.body.classList.contains('day-mode')))?'block':'none';if(visible){label.el.style.left=(projected.x*.5+.5)*viewportWidth+'px';label.el.style.top=(-projected.y*.5+.5)*viewportHeight-28+'px';label.el.style.transform='translate(-50%,-100%)';}}
 const scaleA=controls.target.clone().project(camera),groundRight=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);groundRight.y=0;groundRight.normalize();const scaleB=controls.target.clone().addScaledVector(groundRight,100).project(camera);const pixelsPerMetre=Math.max(.001,Math.abs(scaleB.x-scaleA.x)*viewportWidth/200);const units=[1,2,5,10,20,50,100,200,500,1000];let scaleMetres=units[0];for(const n of units)if(n*pixelsPerMetre<=100)scaleMetres=n;document.querySelector('.scale span').style.width=scaleMetres*pixelsPerMetre+'px';document.getElementById('scale-length').textContent=scaleMetres+' m';const camDir=camera.getWorldDirection(new THREE.Vector3());document.querySelector('.compass svg').style.transform='rotate('+(Math.atan2(camDir.x,-camDir.z)+northOffsetRadians)+'rad)';desempenho(now);renderer.render(scene,camera);}
 reset();document.getElementById('loading').remove();requestAnimationFrame(animate);

@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js?v=188';
 import { gerirDesempenho } from './realismo.js?v=realismo-1';
-import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
 import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
 import { geometriaMala } from './baggage-hall-model.js?v=realismo-1';
 import { T, NOS, CAMINHOS, construirCentral } from './sorting-hall-model.js?v=realismo-1';
@@ -230,7 +230,8 @@ function construir() {
     modelo = construirCentral(scene, renderer);
     aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas, modelo.matRota, modelo.matAvaria] });
     carregarElenco().then(e => vestir(e, scene, modelo.matPessoas, { tirarSalto: false }));   // pessoal com modelos animados (Quaternius, CC0)
-    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.sh-controlos'), antesDe: sala.querySelector('#sh-fechar') });
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.sh-controlos'), antesDe: sala.querySelector('#sh-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(T.X0, 0, T.Z0), new THREE.Vector3(T.X1, T.ALTURA, T.Z1)), ignorar: [modelo.teto], fechada: true, envolvente: '#a4abad' });
     SAIDAS.forEach((s, i) => {                   // um trator e três reboques no cais de cada saída
         const x = T.XS[i], c = new THREE.CatmullRomCurve3([[x - 9, 0], [x - 3, 0], [x + 3, 0], [x + 6.6, 0], [x + 8.8, 0.25], [x + 11.8, 4.9], [x + 15, 6], [62, 6], [84, 6]].map(([px, dz]) => new THREE.Vector3(px, 0, T.Z_CAIS + dz)), false, 'centripetal');
         c.arcLengthDivisions = 500;
@@ -531,7 +532,7 @@ function desenharFixos(tt) {                      // equipamento: tapetes, faró
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < T.ALTURA - 0.3;
+    modelo.teto.visible = camera.position.y < T.ALTURA - 2.2;
     atualizarComboios(t);
     if (dados) atualizarTapetes(t);
     const n = desenharFixos(t);

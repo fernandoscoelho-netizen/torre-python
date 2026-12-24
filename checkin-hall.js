@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js?v=188';
 import { gerirDesempenho } from './realismo.js?v=realismo-1';
-import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
 import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
 import { geometriaMala, geometriaPessoa } from './baggage-hall-model.js?v=realismo-1';
 import { criarCaminho } from './sorting-hall-model.js?v=realismo-1';
@@ -199,7 +199,8 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 150;
     modelo = construirCheckin(scene, renderer);
-    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.ck-controlos'), antesDe: sala.querySelector('#ck-fechar') });
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.ck-controlos'), antesDe: sala.querySelector('#ck-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(K.X0, 0, K.Z0), new THREE.Vector3(K.X1, K.ALTURA, K.Z1)), ignorar: [modelo.teto, modelo.fachada], fechada: true, envolvente: '#aeb6ba' });
     aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
     carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
     marcador = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 36), new THREE.MeshBasicMaterial({ color: '#ffd400', depthTest: false, transparent: true }));
@@ -388,8 +389,8 @@ function colocarMala(mala, malha, tt) {
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < K.ALTURA - 0.3;
-    modelo.fachada.visible = camera.position.z < K.Z1 - 0.4;
+    modelo.teto.visible = camera.position.y < K.ALTURA - 1;
+    modelo.fachada.visible = camera.position.z < K.Z1 - 1;
     const n = desenharFixos(t);
     if (!dados) return;
     lugares(dados, t, lugar);

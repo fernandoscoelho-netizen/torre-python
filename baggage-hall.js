@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js?v=188';
 import { fundirEstaticos, gerirDesempenho } from './realismo.js?v=realismo-1';
-import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
-import { carregarElenco, vestir } from './pessoas-glb.js?v=realismo-1';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
+import { carregarElenco, vestir } from './pessoas-glb.js?v=camara-3';
 import { aplicarAcabamentos } from './acabamentos.js?v=realismo-1';
 import { G, pontoCircuito, pontoAlimentacao, COMPRIMENTO_ALIMENTACAO, geometriaMala, geometriaPessoa, construirSala } from './baggage-hall-model.js?v=realismo-1';
 
@@ -183,7 +183,8 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 1.5; controls.maxDistance = 170;
     modelo = construirSala(scene, renderer);
-    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bh-controlos'), antesDe: sala.querySelector('#bh-fechar') });
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.bh-controlos'), antesDe: sala.querySelector('#bh-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(-G.X_LADO, 0, G.Z_PLACA), new THREE.Vector3(G.X_LADO, G.ALTURA + 0.6, G.Z_SAIDA)), ignorar: [modelo.teto], fechada: true, envolvente: '#aab1b3' });
     aplicarAcabamentos(scene, { excluir: [modelo.matPessoas, modelo.matMalas] });          // textura e relevo fino no mobiliário
     fundirEstaticos(modelo.teto); fundirEstaticos(modelo.sala, new Set([modelo.teto]));   // uma malha por material nas peças que não se mexem
     carregarElenco().then(e => { elenco = e; vestir(e, scene, modelo.matPessoas); });     // pessoas .glb, se existirem (opcional)
@@ -507,7 +508,7 @@ function desenharEcra(c, est, n, tt) {
 }
 
 function desenhar() {
-    modelo.teto.visible = camera.position.y < G.ALTURA - 0.2;
+    modelo.teto.visible = camera.position.y < G.ALTURA - 0.7;
     if (!dados) return;
     const tapeteAgora = {}, noTapete = {}, pulso = 0.5 + 0.5 * Math.sin(performance.now() / 160);
     for (const voo of Object.keys(dados.voos)) tapeteAgora[voo] = tapeteDoVoo(dados, voo, t);

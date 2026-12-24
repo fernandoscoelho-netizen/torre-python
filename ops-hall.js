@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js?v=188';
 import { gerirDesempenho } from './realismo.js?v=realismo-1';
-import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-2';
+import { melhorarCamara, empilharBotao } from './camara-salas.js?v=camara-3';
 import { C, construirCentro } from './ops-hall-model.js?v=realismo-1';
 
 const CORES_VOO = ['#e4572e', '#2e86de', '#f2b705', '#3fa34d', '#9b5de5'];
@@ -146,8 +146,9 @@ function construir() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02; controls.minDistance = 0.8; controls.maxDistance = 60;
     modelo = construirCentro(scene, renderer);
-    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.op-controlos'), antesDe: sala.querySelector('#op-fechar') });
-    import('./ops-hall-pessoas.js?v=realismo-1').then(m => m.carregarPessoas(scene, modelo)).then(r => { pessoasGlb = r; }).catch(e => console.warn('Operações: modelos .glb não carregados', e));   // opcional
+    melhorarCamara({ controls, camera, scene, sala, barra: sala.querySelector('.op-controlos'), antesDe: sala.querySelector('#op-fechar'),
+        sala3d: new THREE.Box3(new THREE.Vector3(C.X0, 0, C.Z0), new THREE.Vector3(C.X1, C.ALTURA, C.Z1)), ignorar: [modelo.teto, modelo.tras], fechada: true, folga: 0.5 });
+    import('./ops-hall-pessoas.js?v=camara-3').then(m => m.carregarPessoas(scene, modelo)).then(r => { pessoasGlb = r; }).catch(e => console.warn('Operações: modelos .glb não carregados', e));   // opcional
     new ResizeObserver(ajustar).observe(sala);
     ajustar(); vista('geral'); pintarTudo();
 }
@@ -362,8 +363,8 @@ function animar(agora) {
     const outras = [['checkinHall', 'Check-in'], ['sortingHall', 'Triagem'], ['boardingHall', 'Embarque'], ['rampHall', 'Placa']].filter(([n]) => window[n]?.dados?.());
     const chave = outras.map(o => o[0]).join();
     if ($('op-ir').dataset.chave !== chave) { $('op-ir').dataset.chave = chave; $('op-ir').hidden = !outras.length; $('op-ir').innerHTML = '<option value="">Ir para…</option>' + outras.map(([n, nome]) => `<option value="${n}">${nome}</option>`).join(''); }
-    modelo.teto.visible = camera.position.y < C.ALTURA - 0.2;
-    modelo.tras.visible = camera.position.z < C.Z1 - 0.2;
+    modelo.teto.visible = camera.position.y < C.ALTURA - 0.4;
+    modelo.tras.visible = camera.position.z < C.Z1 - 0.6;
     controls.update();
     pessoasGlb?.atualizar(dt);
     pintarTudo(); cartoes();

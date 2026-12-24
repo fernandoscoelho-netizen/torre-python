@@ -131,6 +131,7 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
     const esfera = malha.geometry.boundingSphere ?? (malha.geometry.computeBoundingSphere(), malha.geometry.boundingSphere);
     malha.boundingSphere = new THREE.Sphere(esfera.center.clone(), esfera.radius * 1.5);       // folga para qualquer pose; fora do ecrã não se desenha
     const perto = malha.geometry, longe = perto.userData.longe;
+    const nada = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(perto.attributes)) nada.setAttribute(k, a); nada.setIndex(perto.index); nada.setDrawRange(0, 0); nada.boundingSphere = esfera;
     const escala = elenco.altura * (0.94 + ((semente * 37) % 13) / 100) / modelo.altura;
     raiz.scale.setScalar(escala); raiz.position.y = -modelo.chao * escala;
     const figura = new THREE.Group(); figura.name = 'Pessoa (glTF)'; figura.add(raiz);
@@ -170,7 +171,7 @@ export function criarFigura(elenco, semente, { papel = 'passageiro', mulher = nu
     return {
         figura, modelo,
         // velocidade em m/s (de tempo real); sentado: pose sentada
-        aoLonge(sim) { if (longe) malha.geometry = sim ? longe : perto; },
+        aoLonge(d) { malha.geometry = d < 0.75 ? nada : longe && d > 24 ? longe : perto; },   // colada à câmara, a pessoa não se desenha: ficaria cortada
         atualizar(dt, { sentado = false, velocidade = null, altura = 0.5, acao = null } = {}) {
             if (altura !== assento) { assento = altura; if (atual === acoes.sentar) { atual = null; } }
             figura.getWorldPosition(agora);
@@ -210,7 +211,7 @@ export function vestir(elenco, raiz, matPessoas, { papel = null, tirarSalto = tr
         // a figura atualiza-se quando é desenhada; a malha da sala pode trocar de geometria (de pé/sentada)
         let malhaGlb = null; fig.figura.traverse(o => { if (o.isSkinnedMesh) malhaGlb = o; });
         malhaGlb.onBeforeRender = (r, s, camera) => {
-            if (camera.isPerspectiveCamera) { fig.figura.getWorldPosition(_p); fig.aoLonge(_p.distanceTo(camera.position) > 24); }
+            if (camera.isPerspectiveCamera) { fig.figura.getWorldPosition(_p); fig.aoLonge(Math.hypot(_p.x - camera.position.x, _p.z - camera.position.z, Math.max(0, camera.position.y - _p.y - 1.9))); }
             const agora = performance.now(), dt = (agora - antes) / 1000; antes = agora;
             if (dt <= 0) return;
             if (tirarSalto && m.parent?.isScene && !ehSentada(m.geometry)) fig.figura.position.y = -m.position.y;   // tira o "saltitar" das pessoas do código

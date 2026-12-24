@@ -24,3 +24,15 @@
   #workspace .bh-controlos button,#workspace .bh-controlos select{padding:4px 6px}
   #workspace .bh-controlos select{max-width:112px}
 }
+
+/* Ecrã inteiro: a cena 3D ocupa a página toda; os dados abrem-se numa coluna à direita. */
+#workspace #workspace-expand,#workspace #expanded-data{white-space:nowrap}
+.airport-expanded #workspace #workspace-expand,.airport-expanded #workspace #expanded-data{font:600 12px system-ui,sans-serif;border:1px solid #b7cce5;border-radius:4px;background:#eaf1fa;color:#204e84;padding:5px 10px;width:auto;height:auto}
+body:not(.airport-expanded) #expanded-data{display:none}
+.airport-expanded #workspace .lab-header,.airport-expanded #workspace .activity-rail,.airport-expanded #workspace .curriculum,.airport-expanded #workspace .lab-statusbar,.airport-expanded #workspace .program-panel,.airport-expanded #workspace #airport-data-divider{display:none!important}
+.airport-expanded #workspace .airport-panel.resize-layout{position:fixed;inset:0;z-index:20;height:auto;border:0;border-radius:0;grid-template:40px minmax(0,1fr)/minmax(0,1fr)}
+.airport-expanded.dados-abertos #workspace .airport-panel.resize-layout{grid-template-columns:minmax(0,1fr) minmax(360px,26vw)}
+.airport-expanded #workspace .airport-toolbar{grid-column:1/-1;grid-row:1}
+.airport-expanded #workspace .workspace-viewport{grid-column:1;grid-row:2}
+.airport-expanded #workspace #day-panel,.airport-expanded #workspace .airport-data{grid-column:2;grid-row:2;overflow:auto}
+.airport-expanded:not(.dados-abertos) #workspace #day-panel,.airport-expanded:not(.dados-abertos) #workspace .airport-data{display:none}

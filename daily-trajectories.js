@@ -38,7 +38,7 @@ export function createDayRenderer({scene,originalPlanes,createActor,stands,camer
     const actors=new Map(),labels=new Map(),original=originalPlanes.map(p=>[p,p.visible]);
     const desiredCamera=new THREE.Vector3(),desiredTarget=new THREE.Vector3(),direction=new THREE.Vector3(),side=new THREE.Vector3();
     let snapshot=null,anchor=0,rate=0,follow=null,entered=false,cameraSnap=true,lastFrame=null;
-    const damping=controls.enableDamping,fumo=criarFumoPneus(scene);
+    const damping=controls.enableDamping,fumo=scene?criarFumoPneus(scene):()=>{};
     function actor(id){if(!actors.has(id)){const a=createActor(id);a.visible=false;actors.set(id,a);labels.set(id,addLabel(id,a));}return actors.get(id);}
     function release(){follow=null;controls.enableDamping=damping;}
     // `suspenso`: a chegada do PY001 está em cena; os voos do dia saem de cena para o avião da missão se ver.
